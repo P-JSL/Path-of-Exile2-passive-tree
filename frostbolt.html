@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1119">
+<title>1.0 서리 구체 · 돌발 폭풍술사 | Exile Tree</title>
+<link rel="stylesheet" href="./assets/guides.css">
+<style>
+.frost-main{max-width:1100px;margin:auto;padding:clamp(12px,3vw,30px)}
+.frost-nav{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.frost-nav a{padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
+.frost-stages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.frost-stage{scroll-margin-top:16px;min-width:0}
+.frost-stage h2{font-size:19px;color:var(--gold);margin:7px 0 12px}
+.frost-stage dl{margin:0;display:grid;grid-template-columns:64px minmax(0,1fr);gap:9px;font-size:14px;line-height:1.65}
+.frost-stage dt{color:var(--muted);font-weight:700}
+.frost-stage dd{margin:0;overflow-wrap:anywhere}
+.frost-section{margin-top:24px;padding:clamp(14px,3vw,24px);background:var(--surface);border:1px solid var(--border);border-radius:12px;line-height:1.7;scroll-margin-top:16px}
+.frost-section h2{margin-top:0;color:var(--gold);font-size:20px}
+.frost-progress{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:18px 0}
+.frost-progress progress{flex:1;min-width:90px;accent-color:var(--focus);height:14px}
+.frost-progress button{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 12px;min-height:40px}
+.frost-main .guide-table th[scope=row]{white-space:normal;min-width:90px}
+.frost-main .guide-table td{min-width:0}
+.frost-main .guide-check-row{padding:9px 0;min-height:44px}
+.frost-main .guide-check-row:last-child{border:0}
+@media(max-width:760px){.guide-site-header{flex-wrap:wrap;gap:4px}.guide-header-links{flex-wrap:wrap;max-width:100%}.frost-stages{grid-template-columns:minmax(0,1fr)}.frost-stage dl{font-size:13px}.frost-main .guide-table th,.frost-main .guide-table td{padding:9px}.frost-nav a{font-size:12px}}
+</style>
+</head>
+<body>
+<header class="guide-site-header">
+<a href="./index.html" class="guide-brand"><span class="guide-brand-icon" aria-hidden="true">✥</span><span><small>PATH OF EXILE 2 · BUILD GUIDE</small><strong>EXILE <em>TREE</em></strong></span></a>
+<nav class="guide-header-links" aria-label="사이트 메뉴"><a href="./index.html">패시브 트리</a><a href="./guides.html">한국어 공략</a><a href="./frostbolt.html" class="active" aria-current="page">1.0 빌드</a></nav>
+</header>
+<main class="frost-main">
+<section class="guide-hero"><div class="guide-hero-kicker">1.0 · 순수 냉기 · 무자본 스타터 설계안</div><h1>서리 구체 + 돌발 폭풍술사</h1><p class="guide-subtitle">액트 투버튼 → 원버튼 CoA 돌발 → 선택형 주문투척 서리 다트 → CI 엔드게임. 템포랄리스 및 별도 피해 전환 장비 없이 구성.</p><p class="guide-version-note">2026-12-08 작성 · 1.0 패치노트 기반 사전 설계. 레벨 및 젬 획득 시점은 목표 구간이며 실제 클라이언트에서 확인해야 합니다. 주문투척 자동화, 돌발 자동 조준, 연속 주문 다중 적중 및 보조 젬 호환은 미검증입니다.</p></section>
+<nav class="frost-nav" aria-label="가이드 항목"><a href="#leveling">육성 순서</a><a href="#gems">최종 젬</a><a href="#passives">전직·패시브</a><a href="#gear">장비·정신력</a><a href="#boss">보스·주의사항</a></nav>
+<section id="leveling" class="frost-section"><h2>레벨별 육성 순서</h2><div class="frost-progress"><output id="frost-count" aria-live="polite">0 / 24</output><progress id="frost-progress" aria-label="육성 진행률" value="0" max="24"></progress><button id="frost-reset" type="button">체크 초기화</button></div><p id="frost-storage" class="guide-meta">진행 상태는 이 브라우저에만 저장됩니다.</p><nav class="frost-nav" aria-label="레벨 바로가기"><a href="#stage-1">Lv. 1~13</a><a href="#stage-2">Lv. 14~30</a><a href="#stage-3">Lv. 31~57</a><a href="#stage-4">Lv. 58~60</a><a href="#stage-5">Lv. 61~75</a><a href="#stage-6">Lv. 76~90</a><a href="#stage-7">Lv. 91~100</a></nav><div class="frost-stages"><article class="guide-card frost-stage" id="stage-1"><div class="guide-stage-eyebrow">Lv. 1~13 · 단계 1</div><h2>액트 1 초반</h2><dl><dt>스킬</dt><dd>얼음 폭발(Ice Nova) + 서리 폭탄(Frost Bomb)</dd><dt>보조 젬</dt><dd>Freeze, Cold Attunement / 효과 범위·지속시간 감소 후보</dd><dt>패시브</dt><dd>주문 피해 → 냉기 피해 → 시전 속도</dd><dt>진행</dt><dd>서리 폭탄 설치 후 얼음 폭발. 돌발 해금 시 추가.</dd></dl><label class="guide-check-row"><input type="checkbox" data-check="1-0"><span>얼음 폭발과 서리 폭탄 확보</span></label><label class="guide-check-row"><input type="checkbox" data-check="1-1"><span>이동 속도 신발 확보</span></label></article>
+<article class="guide-card frost-stage" id="stage-2"><div class="guide-stage-eyebrow">Lv. 14~30 · 단계 2</div><h2>서리 구체 전환</h2><dl><dt>스킬</dt><dd>서리 구체(Frostbolt) + 돌발(Snap)</dd><dt>보조 젬</dt><dd>서리 구체: Freeze, Multishot I / 돌발: Magnified Area, Cold Attunement</dd><dt>패시브</dt><dd>냉기 피해 → 동결 축적 → 주문 피해</dd><dt>진행</dt><dd>서리 구체 발사 후 돌발 직접 시전. 첫 전직 Constant Gale 후보.</dd></dl><label class="guide-check-row"><input type="checkbox" data-check="2-0"><span>서리 구체 획득</span></label><label class="guide-check-row"><input type="checkbox" data-check="2-1"><span>돌발 획득</span></label><label class="guide-check-row"><input type="checkbox" data-check="2-2"><span>Freeze 및 Multishot 연결</span></label><label class="guide-check-row"><input type="checkbox" data-check="2-3"><span>첫 전직 완료</span></label></article>
+<article class="guide-card frost-stage" id="stage-3"><div class="guide-stage-eyebrow">Lv. 31~57 · 단계 3</div><h2>동결 강화</h2><dl><dt>스킬</dt><dd>서리 구체 + 돌발</dd><dt>보조 젬</dt><dd>서리 구체: Freeze, Multishot, Ice Bite, Cold Exposure / 돌발: Spell Cascade 또는 피해 보조</dd><dt>패시브</dt><dd>동결 축적 → 시전 속도 → ES</dd><dt>진행</dt><dd>냉기 주문 레벨·원소 저항 확보. 정신력 100 준비.</dd></dl><label class="guide-check-row"><input type="checkbox" data-check="3-0"><span>Ice Bite 연결</span></label><label class="guide-check-row"><input type="checkbox" data-check="3-1"><span>Cold Exposure 연결</span></label><label class="guide-check-row"><input type="checkbox" data-check="3-2"><span>정신력 100 준비</span></label></article>
+<article class="guide-card frost-stage" id="stage-4"><div class="guide-stage-eyebrow">Lv. 58~60 · 단계 4</div><h2>원버튼 전환</h2><dl><dt>스킬</dt><dd>서리 구체 직접 시전 / CoA 돌발</dd><dt>보조 젬</dt><dd>CoA: Snap, Boundless Energy II, Energy Retention</dd><dt>패시브</dt><dd>필요한 만큼 메타 에너지 획득</dd><dt>진행</dt><dd>CoA 해금 및 정신력 확보 후 동결된 적 자동 조준 확인. 실패 시 직접 돌발 유지.</dd></dl><label class="guide-check-row"><input type="checkbox" data-check="4-0"><span>CoA 획득 및 활성화</span></label><label class="guide-check-row"><input type="checkbox" data-check="4-1"><span>돌발 자동 발동 확인</span></label><label class="guide-check-row"><input type="checkbox" data-check="4-2"><span>단독 보스전 돌발 발동 확인</span></label></article>
+<article class="guide-card frost-stage" id="stage-5"><div class="guide-stage-eyebrow">Lv. 61~75 · 단계 5</div><h2>이중 트리거 (검증 후)</h2><dl><dt>스킬</dt><dd>Dueling Wand + 주문투척(Spellslinger) + 서리 다트</dd><dt>보조 젬</dt><dd>서리 다트, Boundless Energy II, Energy Retention / CoA 돌발 유지</dd><dt>패시브</dt><dd>Ritual Cadence (호환 확인 후), Storm's Recollection 후보</dd><dt>진행</dt><dd>주문투척 자동 발동·냉기 주입 소비 확인. 불가하면 CoA 단독 유지.</dd></dl><label class="guide-check-row"><input type="checkbox" data-check="5-0"><span>Dueling Wand 확보</span></label><label class="guide-check-row"><input type="checkbox" data-check="5-1"><span>Ritual Cadence와 주문투척 호환 확인</span></label><label class="guide-check-row"><input type="checkbox" data-check="5-2"><span>서리 다트 자동 발동 확인</span></label><label class="guide-check-row"><input type="checkbox" data-check="5-3"><span>냉기 주입 획득·소비 확인</span></label></article>
+<article class="guide-card frost-stage" id="stage-6"><div class="guide-stage-eyebrow">Lv. 76~90 · 단계 6</div><h2>중상위 맵핑</h2><dl><dt>스킬</dt><dd>서리 구체 / CoA 돌발 / 선택형 주문투척</dd><dt>보조 젬</dt><dd>슬롯 확장, Spell Cascade 다중 적중 검증</dd><dt>패시브</dt><dd>원소 관통 → ES 및 회복</dd><dt>진행</dt><dd>정신력 130~160, 원소 저항 75%, 이동 속도 30% 목표.</dd></dl><label class="guide-check-row"><input type="checkbox" data-check="6-0"><span>원소 저항 75% 확보</span></label><label class="guide-check-row"><input type="checkbox" data-check="6-1"><span>이동 속도 30% 목표 달성</span></label><label class="guide-check-row"><input type="checkbox" data-check="6-2"><span>정신력 130~160 확보</span></label><label class="guide-check-row"><input type="checkbox" data-check="6-3"><span>마나 유지 확인</span></label></article>
+<article class="guide-card frost-stage" id="stage-7"><div class="guide-stage-eyebrow">Lv. 91~100 · 단계 7</div><h2>엔드게임</h2><dl><dt>스킬</dt><dd>검증된 원버튼 구성 유지</dd><dt>보조 젬</dt><dd>보스전 Multishot 교체, 연속 주문 효율 확인</dd><dt>패시브</dt><dd>ES 및 회복 → CI (충분한 ES 확보 후)</dd><dt>진행</dt><dd>CI 전환은 레벨이 아닌 방어 확보 여부 기준. 보스전 자동 돌발이 약하면 직접 돌발 추가.</dd></dl><label class="guide-check-row"><input type="checkbox" data-check="7-0"><span>ES 및 회복 확보</span></label><label class="guide-check-row"><input type="checkbox" data-check="7-1"><span>CI 전환 조건 확인</span></label><label class="guide-check-row"><input type="checkbox" data-check="7-2"><span>보스전 보조 젬 비교</span></label><label class="guide-check-row"><input type="checkbox" data-check="7-3"><span>최종 세팅 완료</span></label></article></div></section>
+<section id="gems" class="frost-section"><h2>최종 스킬 젬 연결 (후보)</h2><div class="guide-table-scroll"><table class="guide-table"><thead><tr><th scope="col">스킬</th><th scope="col">보조 젬 우선순위</th></tr></thead><tbody><tr><th scope="row">서리 구체 / Frostbolt</th><td>Freeze → Ice Bite II → Cold Exposure → Multishot II → Cold Attunement</td></tr><tr><th scope="row">원소 상태 이상 시 시전 / CoA</th><td>Snap → Boundless Energy II → Energy Retention → Spell Cascade → Elemental Penetration</td></tr><tr><th scope="row">주문투척 / Spellslinger (선택)</th><td>Frost Darts → Boundless Energy II → Energy Retention → Multishot II → Cold Attunement</td></tr></tbody></table></div><p class="guide-disclaimer">보조 젬 해금, 메타 젬 소켓 및 중복 사용 가능 여부를 확인하고 연결합니다. 자동화 실패 시 서리 구체 + 직접 돌발로 복귀합니다.</p></section>
+<section id="passives" class="frost-section"><h2>전직 및 패시브</h2><div class="guide-table-scroll"><table class="guide-table"><thead><tr><th scope="col">순서</th><th scope="col">전직 후보</th></tr></thead><tbody><tr><th scope="row">1</th><td>Constant Gale</td></tr><tr><th scope="row">2</th><td>Storm's Recollection</td></tr><tr><th scope="row">3</th><td>Shaper of Storms</td></tr><tr><th scope="row">4</th><td>Strike Twice</td></tr></tbody></table></div><p>감전이 냉기 주입 공급을 방해하면 Shaper of Storms / Strike Twice 대신 Force of Will 또는 Tempest Caller 계열 검토.</p><p>패시브: 주문 피해 → 냉기 피해 → 동결 축적 → 시전 속도 → 메타 에너지 → Ritual Cadence (호환 시) → 원소 관통 → ES·회복 → CI → 치명타.</p><p>실제 1.0 노드 경로 및 선행 노드는 미검증. 투사체 피해보다 공통 주문·냉기 피해 우선.</p><a class="guide-secondary-link" href="./index.html">패시브 트리 열기</a></section>
+<section id="gear" class="frost-section"><h2>장비 및 정신력</h2><div class="guide-table-scroll"><table class="guide-table"><thead><tr><th scope="col">부위</th><th scope="col">우선 옵션</th></tr></thead><tbody><tr><th scope="row">무기</th><td>냉기 주문 레벨 / 주문 피해 / 시전 속도 / 확장 시 Dueling Wand</td></tr><tr><th scope="row">집중구</th><td>주문 레벨 / ES / 주문 피해</td></tr><tr><th scope="row">투구·장갑</th><td>ES / 저항</td></tr><tr><th scope="row">갑옷</th><td>정신력 / ES / 저항</td></tr><tr><th scope="row">신발</th><td>이동 속도 / ES / 저항</td></tr><tr><th scope="row">목걸이</th><td>주문 레벨 / 정신력 / 시전 속도</td></tr><tr><th scope="row">반지</th><td>냉기 피해 / 마나 / 저항</td></tr><tr><th scope="row">허리띠</th><td>저항 / 방어</td></tr><tr><th scope="row">주얼</th><td>동결 축적 / 냉기 피해 / 메타 에너지</td></tr></tbody></table></div><h3>정신력 목표 (기본 점유량)</h3><div class="guide-table-scroll"><table class="guide-table"><thead><tr><th scope="col">정신력</th><th scope="col">활성화</th></tr></thead><tbody><tr><th scope="row">100</th><td>원소 상태 이상 시 시전</td></tr><tr><th scope="row">130</th><td>+ 압도적인 존재</td></tr><tr><th scope="row">160</th><td>+ 얼음 갑옷</td></tr><tr><th scope="row">220</th><td>+ 점멸 (선택)</td></tr></tbody></table></div></section>
+<section id="boss" class="frost-section"><h2>보스전 및 주의사항</h2><p><strong>작동:</strong> 서리 구체 → 동결 → CoA 돌발 → 냉기 주입 획득. 별도로 주문 직접 시전 → 주문투척 에너지 → 서리 다트 (Ritual Cadence 호환 시).</p><ul class="guide-list"><li>보스전에서 Multishot II는 Cold Mastery 또는 원소 관통으로 교체 후보.</li><li>Spell Cascade가 단독 보스에게 다중 적중하지 않으면 피해 보조로 교체.</li><li>고유 적의 동결 반복 소비가 자동 돌발 반복 발동을 보장하지 않습니다.</li><li>돌발 자체는 동결을 유발하지 못합니다. Biting Frost와 Freezefork는 기본 제외.</li><li>주문투척 자동화가 불가능하거나 주입 공급이 부족하면 CoA 돌발 단독 유지.</li><li>자동 조준 실패 또는 보스전 피해 부족 시 직접 돌발을 추가해 투버튼으로 진행.</li><li>ES와 회복이 충분하기 전에 CI로 전환하지 않습니다.</li></ul><p><a href="https://poe2db.tw/us/Version_1.0.0" target="_blank" rel="noopener noreferrer">1.0 패치노트 전재본 ↗</a> · <a href="https://m.dcinside.com/board/poe2/327915" target="_blank" rel="noopener noreferrer">참고한 이전 버전 빌드 ↗</a></p></section>
+<footer class="guide-page-footer">Path of Exile 2 © Grinding Gear Games · 비공식 팬 제작 가이드. 패시브 트리 저장 데이터와 독립적으로 동작합니다.</footer>
+</main>
+<script>
+(() => {
+  'use strict';
+  const key = 'exile-tree:frostbolt-1.0:checks:v1';
+  const boxes = Array.from(document.querySelectorAll('[data-check]'));
+  const count = document.getElementById('frost-count');
+  const progress = document.getElementById('frost-progress');
+  const storage = document.getElementById('frost-storage');
+  function unavailable(){storage.textContent='브라우저 저장소를 사용할 수 없어 현재 화면에서만 진행 상태가 유지됩니다.';}
+  function render(){
+    const done = boxes.filter(box => box.checked).map(box => box.dataset.check);
+    count.textContent = done.length + ' / ' + boxes.length;
+    progress.value = done.length;
+    return done;
+  }
+  function save(){
+    const done = render();
+    try {localStorage.setItem(key, JSON.stringify(done));} catch {unavailable();}
+  }
+  try{
+    const saved = JSON.parse(localStorage.getItem(key) || '[]');
+    if(Array.isArray(saved)) boxes.forEach(box => {box.checked = saved.includes(box.dataset.check);});
+  }catch{unavailable();}
+  progress.max = boxes.length;
+  render();
+  boxes.forEach(box => box.addEventListener('change',save));
+  document.getElementById('frost-reset').addEventListener('click',() => {
+    boxes.forEach(box => {box.checked=false;});
+    save();
+  });
+})();
+</script>
+</body>
+</html>
