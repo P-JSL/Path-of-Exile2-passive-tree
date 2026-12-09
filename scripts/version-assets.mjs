@@ -53,6 +53,12 @@ async function main() {
     .replace(/href="\.\/assets\/guides\.css(?:\?v=[a-f0-9]+)?"/, 'href="./assets/guides.css?v=' + sha + '"')
     .replace(/src="\.\/assets\/frost-storm\.js(?:\?v=[a-f0-9]+)?"/, 'src="./assets/frost-storm.js?v=' + sha + '"');
   writeFileSync('frost-storm.html', frostStorm);
+  for (const page of ['cold-builds.html','ice-nova.html','frostbolt-infusion.html','archmage-frostbolt.html','archmage-ice-nova.html']) {
+    const html = readFileSync(page, 'utf8')
+      .replace(/href="\.\/assets\/(guides|cold-builds)\.css(?:\?v=[a-f0-9]+)?"/g, (_, name) => 'href="./assets/'+name+'.css?v='+sha+'"')
+      .replace(/src="\.\/assets\/cold-builds\.js(?:\?v=[a-f0-9]+)?"/g, 'src="./assets/cold-builds.js?v='+sha+'"');
+    writeFileSync(page, html);
+  }
   const pob = readFileSync('pob.html','utf8')
     .replace('src="./assets/pob-workspace.js"', 'src="./assets/pob-workspace.js?v='+sha+'"')
     .replace('href="./assets/pob-workspace.css"', 'href="./assets/pob-workspace.css?v='+sha+'"');
