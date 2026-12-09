@@ -20,7 +20,7 @@ test('resistance model and break-even',()=>{
 test('independent route and DOM wiring',()=>{
   for(const p of ['index.html','guides.html','frostbolt.html'])assert.match(read(p),/href="\.\/frost-storm\.html"/);
   const html=read('frost-storm.html');
-  assert.match(html,/미검증/);assert.match(html,/Sione's Temper/);
+  assert.match(html,/미검증/);assert.match(html,/시온의 성미/);assert.match(html,/대혼란/);assert.match(html,/결투 마법봉/);
   assert.match(read('scripts/version-assets.mjs'),/frost-storm\.html/);
   const ids=[...html.matchAll(/id="([^"]+)"/g)].map(m=>m[1]);
   assert.equal(new Set(ids).size,ids.length);
@@ -37,4 +37,10 @@ test('independent route and DOM wiring',()=>{
   elements['storm-reset'].click();assert.equal(elements['storm-progress'].value,0);
   assert.equal(map.get('exile-tree:frost-storm:checks:v1'),'[]');
   initStorm(doc,()=>{throw Error('blocked')});assert.match(elements['storm-storage'].textContent,/저장소/);
+});
+
+test('guide visible text uses Korean game terminology',()=>{
+  const visible=read('frost-storm.html').replace(/<style>[\s\S]*?<\/style>/g,'').replace(/<script[\s\S]*?<\/script>/g,'').replace(/<[^>]*>/g,'');
+  const english=visible.match(/[A-Za-z]+/g)||[];
+  assert.deepEqual(english.filter(word=>!['I','II','III'].includes(word)),[]);
 });
