@@ -49,6 +49,10 @@ async function main() {
   const frostbolt = readFileSync('frostbolt.html', 'utf8')
     .replace(/href="\.\/assets\/guides\.css(?:\?v=[a-f0-9]+)?"/, 'href="./assets/guides.css?v=' + sha + '"');
   writeFileSync('frostbolt.html', frostbolt);
+  const frostStorm = readFileSync('frost-storm.html', 'utf8')
+    .replace(/href="\.\/assets\/guides\.css(?:\?v=[a-f0-9]+)?"/, 'href="./assets/guides.css?v=' + sha + '"')
+    .replace(/src="\.\/assets\/frost-storm\.js(?:\?v=[a-f0-9]+)?"/, 'src="./assets/frost-storm.js?v=' + sha + '"');
+  writeFileSync('frost-storm.html', frostStorm);
   const pob = readFileSync('pob.html','utf8')
     .replace('src="./assets/pob-workspace.js"', 'src="./assets/pob-workspace.js?v='+sha+'"')
     .replace('href="./assets/pob-workspace.css"', 'href="./assets/pob-workspace.css?v='+sha+'"');
