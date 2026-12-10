@@ -156,7 +156,7 @@ Another Base
   await expect(page.locator('#pob-jewel-detail')).toHaveAttribute('hidden', '');
   await expect(page.locator('#weapon-set-controls')).toHaveAttribute('hidden', '');
   await expect(page.locator('#pob-weapon-view')).toHaveValue('all');
-  expect(await page.evaluate(()=>localStorage.getItem('exile-tree-pob2-source-v1'))).toBeNull();
+  expect(await page.evaluate(()=>sessionStorage.getItem('exile-tree-pob2-source-v1'))).toBeNull();
   expect(errors).toEqual([]);
 });
 
@@ -184,7 +184,7 @@ test('compressed URL-safe PoB2 share codes decode in desktop and touch WebKit', 
   await page.locator('#pob-import').click();
   await expect(page.locator('#pob-build-stage')).toBeVisible();
   await expect(page.locator('#pob-meta')).toContainText('패시브 1개');
-  const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('exile-tree-pob2-source-v1') || 'null'));
+  const stored=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('exile-tree-pob2-source-v1') || 'null'));
   expect(stored?.source).toBe(code);
 
   // The sidebar reset clears imported state, its affected saved allocations,
@@ -200,7 +200,7 @@ test('compressed URL-safe PoB2 share codes decode in desktop and touch WebKit', 
   await expect(page.locator('#pob-profile-stat-list')).toBeEmpty();
   await expect(page.locator('#pob-code')).toBeEmpty();
   const savedAfter=await page.evaluate(()=>({
-    source:localStorage.getItem('exile-tree-pob2-source-v1'),
+    source:sessionStorage.getItem('exile-tree-pob2-source-v1'),
     plans:JSON.parse(localStorage.getItem('exile-tree-plans-v1')||'{}')
   }));
   expect(savedAfter.source).toBeNull();
@@ -476,7 +476,7 @@ test('imported-build reset clears only imported plans, requires consent, and wor
     await page.locator('#pob-import').click();
     await expect(page.locator('#pob-build-stage')).toBeVisible();
     await expect(page.locator('#pob-profile-reset')).toBeVisible();
-    const before=await page.evaluate(({sourceKey})=>Boolean(localStorage.getItem(sourceKey)),{sourceKey});
+    const before=await page.evaluate(({sourceKey})=>Boolean(sessionStorage.getItem(sourceKey)),{sourceKey});
     expect(before).toBe(true);
 
     if(action==='details') {
@@ -487,7 +487,7 @@ test('imported-build reset clears only imported plans, requires consent, and wor
     const reset=page.locator(action==='profile'?'#pob-profile-reset':'#pob-reset');
     page.once('dialog',dialog=>dialog.dismiss());
     await reset.click();
-    expect(await page.evaluate(key=>Boolean(localStorage.getItem(key)),sourceKey)).toBe(true);
+    expect(await page.evaluate(key=>Boolean(sessionStorage.getItem(key)),sourceKey)).toBe(true);
     if(action==='profile') await expect(page.locator('#pob-build-stage')).toBeVisible();
 
     page.once('dialog',dialog=>{
@@ -501,7 +501,7 @@ test('imported-build reset clears only imported plans, requires consent, and wor
     await expect(page.locator('#weapon-set-controls')).toHaveAttribute('hidden','');
     await expect(page.locator('#pob-jewel-detail')).toHaveAttribute('hidden','');
     const saved=await page.evaluate(({planKey,sourceKey})=>({
-      source:localStorage.getItem(sourceKey),
+      source:sessionStorage.getItem(sourceKey),
       plan:JSON.parse(localStorage.getItem(planKey))
     }),{planKey,sourceKey});
     expect(saved.source).toBeNull();
@@ -572,4 +572,68 @@ test('imported PoB profile is accessible again from the mobile tree view', async
   await expect(button).toBeVisible();
   await button.click();
   await expect(page.locator('#pob-build-stage')).toBeVisible();
+});
+
+test('every new planner visit clears imported builds and migrates legacy saved imports', async ({page,isMobile})=>{
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  const planKey='exile-tree-plans-v1',sourceKey='exile-tree-pob2-source-v1';
+  await page.goto('/');
+  await expect(page.locator('#loading-overlay')).toBeHidden({timeout:45000});
+  if(isMobile) await page.locator('#mobile-search').click();
+  await page.locator('#search-input').fill('fire');
+  const item=page.locator('.result-item').first();
+  await expect(item).toBeVisible();
+  const id=Number(await item.getAttribute('data-node-id'));
+  await page.locator('#search-clear').click();
+  const xml=`<PathOfBuilding2><Build className="Druid" ascendClassName="Oracle" level="60"/><Tree activeSpec="1"><Spec nodes="${id}" treeVersion="0_5"/></Tree></PathOfBuilding2>`;
+  // A pre-update browser contains both the old source and its applied plans.
+  await page.evaluate(({planKey,sourceKey,xml,id})=>{
+    localStorage.setItem(planKey,JSON.stringify({
+      className:'Druid',ascendancy:'Oracle',mode:'passive',language:'ko',
+      allocations:{Druid:[id],Monk:[42]},ascAllocations:{Oracle:[30],Invoker:[77]},
+      attributeChoices:{Druid:{[id]:'Strength'}},extraAllocations:{atlas:[11],genesis:[22]},
+      budgets:{passive:120}
+    }));
+    localStorage.setItem(sourceKey,JSON.stringify({source:xml,selectedIndex:0,
+      appliedScopes:{classes:['Druid'],ascendancies:['Oracle']}}));
+  },{planKey,sourceKey,xml,id});
+  const checkEmpty=async()=>{
+    await expect(page.locator('#loading-overlay')).toBeHidden({timeout:45000});
+    await expect(page.locator('#pob-overview')).toBeHidden();
+    await expect(page.locator('#pob-build-stage')).toBeHidden();
+    await expect(page.locator('#weapon-set-controls')).toBeHidden();
+    await expect(page.locator('#pob-import-reset')).toBeDisabled();
+    await expect(page.locator('#pob-code')).toBeEmpty();
+    const stored=await page.evaluate(({planKey,sourceKey})=>({
+      local:localStorage.getItem(sourceKey),session:sessionStorage.getItem(sourceKey),
+      plans:JSON.parse(localStorage.getItem(planKey)||'{}')
+    }),{planKey,sourceKey});
+    expect(stored.local).toBeNull();
+    expect(stored.session).toBeNull();
+    expect(stored.plans.allocations.Druid).toBeUndefined();
+    expect(stored.plans.ascAllocations.Oracle).toBeUndefined();
+    expect(stored.plans.attributeChoices.Druid).toBeUndefined();
+    expect(stored.plans.allocations.Monk).toEqual([42]);
+    expect(stored.plans.ascAllocations.Invoker).toEqual([77]);
+    expect(stored.plans.extraAllocations).toEqual({atlas:[11],genesis:[22]});
+    expect(stored.plans.budgets.passive).toBe(120);
+  };
+  await page.reload();
+  await checkEmpty();
+  if(isMobile) await page.locator('#mobile-settings').click();
+  const fold=page.locator('.side-fold').filter({has:page.locator('#pob-code')});
+  if(!(await fold.evaluate(element=>element.open))) await fold.locator('summary').click();
+  await page.locator('#pob-code').fill(xml);
+  await page.locator('#pob-import').click();
+  await expect(page.locator('#pob-build-stage')).toBeVisible();
+  const imported=await page.evaluate(({planKey,sourceKey})=>({
+    source:JSON.parse(sessionStorage.getItem(sourceKey)||'null'),
+    plans:JSON.parse(localStorage.getItem(planKey)||'{}')
+  }),{planKey,sourceKey});
+  expect(imported.source?.source).toBe(xml);
+  expect(imported.plans.allocations.Druid).toBeUndefined();
+  await page.reload();
+  await checkEmpty();
+  expect(errors).toEqual([]);
 });

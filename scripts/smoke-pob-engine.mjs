@@ -41,7 +41,7 @@ try{
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
       await page.goto(url);
-      await page.evaluate(()=>localStorage.setItem('exile-tree-pob2-source-v1',JSON.stringify({source:'preserve me',selectedIndex:0})));
+      await page.evaluate(()=>sessionStorage.setItem('exile-tree-pob2-source-v1',JSON.stringify({source:'preserve me',selectedIndex:0})));
       await page.locator('#source').fill('<PathOfBuilding/>');
       await page.locator('#load').click();
       await page.waitForFunction(()=>!document.querySelector('#load').disabled&&document.querySelector('#status').dataset.error==='true');
@@ -71,7 +71,7 @@ try{
       assert.equal(buildInfo.level,'40','Engine must load the requested character level');
       assert.equal(buildInfo.fireball,true,'Engine must load the requested Fireball gem');
       // The new workspace must never overwrite the original tree import.
-      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('exile-tree-pob2-source-v1')).source),'preserve me');
+      assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('exile-tree-pob2-source-v1')).source),'preserve me');
       // Direct XML changes must mark existing metrics stale until recalculated.
       await page.locator('#xml').fill(exported+'\n');
       assert(await page.locator('#workspace').evaluate(el=>el.classList.contains('dirty')));
@@ -82,7 +82,7 @@ try{
       await page.locator('#reset').click();
       assert.equal(await page.locator('#workspace').isVisible(),false);
       assert.equal(await page.locator('#source').inputValue(),'');
-      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('exile-tree-pob2-source-v1')).source),'preserve me');
+      assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('exile-tree-pob2-source-v1')).source),'preserve me');
       assert.deepEqual(errors,[]);
       console.log(name+': PoB WASM calculation, XML round-trip and reset passed');
     }finally{await browser.close();}

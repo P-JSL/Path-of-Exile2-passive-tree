@@ -226,7 +226,7 @@ $('main-skill').onchange=()=>action(async()=>{
   await request('switchMainSkill',{index:Number($('main-skill').value)});await refresh();
 });
 $('saved').onclick=()=>action(async()=>{
-  const saved=JSON.parse(localStorage.getItem(savedKey)||'null');
+  const saved=JSON.parse(sessionStorage.getItem(savedKey)||'null');
   if(!saved?.source)throw Error('패시브 트리에 불러온 PoB2 원본이 없습니다.');
   $('source').value=saved.source;
   const sourceDoc=parse(await decodePobCode(saved.source));

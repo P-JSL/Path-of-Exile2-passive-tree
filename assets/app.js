@@ -20,6 +20,9 @@ const VALID_MODES = ['passive', 'ascendancy', 'atlas', 'genesis'];
 const KEY = 'exile-tree-plans-v1';
 const POB_SOURCE_KEY = 'exile-tree-pob2-source-v1';
 let importedPob = null;
+// Imported plans remain editable in this page, but must never become saved plans.
+let transientPobScopes = {classes:[],ascendancies:[]};
+let initialPobResetDone = false;
 let pobBuildView = false;
 let pobWeaponView = 'all';
 let pobProfileBuild = null, pobProfileItemSet = '', pobProfileSkillSet = '';
@@ -223,6 +226,8 @@ function loadSaved() {
   if (params.has('asc')) state.ascendancy = params.get('asc');
   if (VALID_MODES.includes(params.get('view'))) state.mode = params.get('view');
   if (SUPPORTED_LANGUAGES.includes(params.get('lang'))) state.language = params.get('lang');
+}
+function applySharedPlan() {
   // Share links are intentionally opt-in and independent of personal local plans.
   const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
   if (hash.has('p') || hash.has('a') || hash.has('x')) {
@@ -240,7 +245,8 @@ function validAllocationRecord(input) {
   return out;
 }
 function persist() {
-  try { localStorage.setItem(KEY, JSON.stringify({ className: state.className, ascendancy: state.ascendancy, mode: state.mode, showOracle: state.showOracle, language: state.language, allocations: state.allocations, ascAllocations: state.ascAllocations, extraAllocations: state.extraAllocations, attributeChoices: state.attributeChoices, budgets: state.budgets })); } catch { /* no-op */ }
+  const plans = clearImportedPobPlans(state, transientPobScopes);
+  try { localStorage.setItem(KEY, JSON.stringify({ className: state.className, ascendancy: state.ascendancy, mode: state.mode, showOracle: state.showOracle, language: state.language, allocations: plans.allocations, ascAllocations: plans.ascAllocations, extraAllocations: state.extraAllocations, attributeChoices: plans.attributeChoices, budgets: state.budgets })); return true; } catch { return false; }
 }
 function isExtraMode() { return state.mode === 'atlas' || state.mode === 'genesis'; }
 function activeTree() { return isExtraMode() ? extraTrees[state.mode] : tree; }
@@ -923,6 +929,7 @@ function applyImportedPobSelection(index, requireConfirmation = true) {
   // Track every original class/ascendancy whose plan this import overwrote.
   // Switching between source specifications can affect different ascendancies.
   importedPob.appliedScopes = recordPobAppliedScope(importedPob.appliedScopes, target);
+  transientPobScopes = recordPobAppliedScope(transientPobScopes, target);
   importedPob.selectedIndex = index;
   searchCache = null;
   persist();
@@ -952,10 +959,10 @@ async function importPobFromInput() {
       renderPobOverview();
       throw error;
     }
-    try { localStorage.setItem(POB_SOURCE_KEY, JSON.stringify({
+    try { sessionStorage.setItem(POB_SOURCE_KEY, JSON.stringify({
       source, selectedIndex:data.activeIndex, appliedScopes:importedPob.appliedScopes
     })); }
-    catch { result.textContent = t('pobImported') + ' · Local storage unavailable'; }
+    catch { result.textContent = t('pobImported') + ' · Session storage unavailable'; }
     $('pob-code').value = '';
     closeOverlay();
     setPobBuildView(true);
@@ -966,23 +973,48 @@ async function importPobFromInput() {
     $('pob-import-reset').disabled = !importedPob;
   }
 }
-async function restorePobSource() {
+/**
+ * Migrate the former persistent import before the first tree paint.
+ * Only recorded imported scopes (or a decoded legacy source) are removed.
+ * A fresh visit must not decode or restore a current-session build.
+ */
+async function resetPobOnEntry() {
+  if (initialPobResetDone) return;
+  try { sessionStorage.removeItem(POB_SOURCE_KEY); } catch {}
+  $('pob-code').value = '';
   try {
-    const saved = JSON.parse(localStorage.getItem(POB_SOURCE_KEY) || 'null');
-    if (!saved?.source || !tree) return;
-    const data = await importPobCode(saved.source);
-    const index=Number.isInteger(saved.selectedIndex) && data.specs[saved.selectedIndex]
-      ? saved.selectedIndex : data.activeIndex;
-    const target=resolvePobTree(data,tree,index);
-    const eligible=tree.ascendancies.filter(a=>a.className===target.className).map(a=>a.name);
-    importedPob = {build:data,source:saved.source,selectedIndex:index,
-      appliedScopes:safeImportedPobScopes(saved.appliedScopes,target.className,eligible,target.ascendancy)};
-    renderPobOverview();
-    if (state.mode === 'passive' && state.className === data.className) scene();
-    setPobBuildView(false);
+    const raw = localStorage.getItem(POB_SOURCE_KEY);
+    if (raw !== null) {
+      let saved;
+      try { saved = JSON.parse(raw); } catch { saved = null; }
+      let scopes = {classes:[],ascendancies:[]};
+      const classes = Array.isArray(saved?.appliedScopes?.classes)
+        ? [...new Set(saved.appliedScopes.classes.filter(name => tree.classes.includes(name)))] : [];
+      if (classes.length) {
+        const eligible = tree.ascendancies.filter(a => classes.includes(a.className)).map(a => a.name);
+        scopes = {classes,ascendancies:Array.isArray(saved.appliedScopes.ascendancies)
+          ? saved.appliedScopes.ascendancies.filter(name => eligible.includes(name)) : []};
+      } else if (saved?.source) {
+        try {
+          const data = await importPobCode(saved.source);
+          const index = Number.isInteger(saved.selectedIndex) && data.specs[saved.selectedIndex]
+            ? saved.selectedIndex : data.activeIndex;
+          const target = resolvePobTree(data,tree,index);
+          const eligible = tree.ascendancies.filter(a => a.className === target.className).map(a => a.name);
+          scopes = safeImportedPobScopes(saved.appliedScopes,target.className,eligible,target.ascendancy);
+        } catch(error) {
+          console.warn('Legacy PoB import scope could not be identified:', error);
+        }
+      }
+      Object.assign(state, clearImportedPobPlans(state, scopes));
+      if (persist()) localStorage.removeItem(POB_SOURCE_KEY);
+    }
   } catch(error) {
-    console.warn('Saved PoB source cannot be restored:', error);
+    console.warn('Legacy PoB import could not be cleared:', error);
   }
+  // Explicitly opened share links remain independent of old imported data.
+  applySharedPlan();
+  initialPobResetDone = true;
 }
 
 /** Remove the saved original but leave all editable passive plans untouched. */
@@ -996,7 +1028,7 @@ function discardImportedPobSource() {
     socketedJewelIds:new Set(),previewPath:new Set()});
   updateWeaponSetControls();
   setPobBuildView(false);
-  try { localStorage.removeItem(POB_SOURCE_KEY); } catch {}
+  try { sessionStorage.removeItem(POB_SOURCE_KEY); } catch {}
   $('pob-import-result').textContent = '';
   // Clear stale build details from the DOM, not just their visibility.
   for (const id of [
@@ -1161,11 +1193,11 @@ function wireUI() {
     try {
       if (!applyImportedPobSelection(Number(e.target.value))) e.target.value = String(importedPob.selectedIndex);
       else {
-        const saved = JSON.parse(localStorage.getItem(POB_SOURCE_KEY) || 'null');
+        const saved = JSON.parse(sessionStorage.getItem(POB_SOURCE_KEY) || 'null');
         if (saved) {
           saved.selectedIndex = importedPob.selectedIndex;
           saved.appliedScopes = importedPob.appliedScopes;
-          localStorage.setItem(POB_SOURCE_KEY, JSON.stringify(saved));
+          sessionStorage.setItem(POB_SOURCE_KEY, JSON.stringify(saved));
         }
       }
     } catch (error) { $('pob-warning').textContent = error.message; e.target.value = String(importedPob.selectedIndex); }
@@ -1230,10 +1262,10 @@ async function loadTree() {
     oracleDiff = oracleDifference(tree);
     if (tree.nodes.size < 4000 || tree.ascendancies.length < 20 || tree.classes.length < 8)
       throw new Error('트리 데이터가 불완전합니다.');
+    await resetPobOnEntry();
     if (isExtraMode()) await extraPromise;
     if (!renderer) renderer = new TreeRenderer($('tree-canvas'), { onSelect: onNodeSelected });
     populateClasses(); scene(); updateDataSummary();
-    void restorePobSource();
     $('loading-overlay').hidden = true;
     // Translation loading is optional; render using the source data immediately.
     await localePromise;
@@ -1244,4 +1276,6 @@ async function loadTree() {
   }
 }
 $('retry-button').addEventListener('click', loadTree);
+// Back/forward cache can restore a whole document without running startup again.
+window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 loadSaved(); applyLanguageText(); wireUI(); loadTree();
