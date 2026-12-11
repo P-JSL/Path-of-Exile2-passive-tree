@@ -3,7 +3,7 @@
  * This module does not alter skill IDs, coordinates or graph connectivity.
  */
 const BASE = './data/visual/';
-const CLASSES = new Set(['Druid','Huntress','Mercenary','Monk','Ranger','Sorceress','Warrior','Witch']);
+const CLASSES = new Set(['Druid','Duelist','Shadow','Huntress','Mercenary','Monk','Ranger','Sorceress','Warrior','Witch']);
 const REVISION = new URL(import.meta.url).searchParams.get('v');
 function resource(name) {
   return BASE + name + (REVISION ? '?v=' + encodeURIComponent(REVISION) : '');

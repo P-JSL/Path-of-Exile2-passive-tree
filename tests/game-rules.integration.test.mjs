@@ -1,21 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {buildTree} from '../assets/tree-model.js';
+import {buildTree, applyClassOptions} from '../assets/tree-model.js';
 import {choiceGroups, pointCost, validateAllocationRoute} from '../assets/allocation-rules.js';
 
 const raw=JSON.parse(readFileSync(new URL('../data/tree.json',import.meta.url),'utf8'));
 const tree=buildTree(raw);
 
-test('five real GGG multiple-choice groups retain their option membership',()=>{
-  const groups=choiceGroups(tree);
-  assert.equal(groups.length,5);
-  const expected=new Map([[16433,2],[42416,2],[52395,3],[57141,5],[60287,3]]);
-  for(const group of groups)assert.equal(group.options.length,expected.get(group.parent));
-  const brew=groups.find(g=>g.parent===57141);
-  const ctx={mode:'ascendancy',ascendancy:tree.nodes.get(9710).ascendancyName,visibleIds:new Set(tree.nodes.keys())};
-  const result=validateAllocationRoute(tree,new Set([9710]),[18940],ctx);
-  assert.equal(result.reason,'exclusiveChoice');
+test('1.0 preview culture choice retains its exact official options',()=>{
+  const group=choiceGroups(tree).find(g=>g.parent===34566);
+  assert.ok(group);
+  assert.deepEqual(group.options.slice().sort((a,b)=>a-b),[37,1718,49874]);
+  const ctx={mode:'ascendancy',ascendancy:'Master at Arms',visibleIds:new Set(tree.nodes.keys())};
+  assert.equal(validateAllocationRoute(tree,new Set([37]),[1718],ctx).reason,'exclusiveChoice');
+});
+test('class-specific official override preserves graph ID and coordinates',()=>{
+  const original=tree.nodes.get(1755);
+  applyClassOptions(tree,'Witch');
+  const changed=tree.nodes.get(1755);
+  assert.equal(changed.overrideSkillId,31707);
+  assert.equal(changed.name,'Spell and Minion Damage');
+  assert.deepEqual([changed.id,changed.x,changed.y],[original.id,original.x,original.y]);
+  applyClassOptions(tree,'Druid');
+  assert.equal(tree.nodes.get(1755).name,original.name);
 });
 
 test('Sacred Unity is free only after all three real prerequisites',()=>{

@@ -1,11 +1,13 @@
 {
-  "characterTreeVersion": "0_5",
-  "source": "PathOfBuildingCommunity/PathOfBuilding-PoE2",
-  "sourceFile": "src/TreeData/0_5/tree.json",
-  "sourceBlobSha": "2fcfcadf078bb5b589f0757f5f27de716ae8cd74",
+  "characterTreeVersion": "1_0",
+  "source": "grindinggear/poe2-skilltree-export",
+  "sourceFile": "data.json",
+  "sourceBlobSha": "6f16e7be770d4de3afacd0962a3177099e817019",
   "atlasSource": "repoe-fork/poe2/data/passive_skill_trees/Atlas.json",
   "atlasBlobSha": "c8ad15af6b158e3252c38609cbb4584b85d714ad",
   "genesisSource": "repoe-fork/poe2/data/passive_skill_trees/BrequelTree.json",
   "genesisBlobSha": "31e687a8c4386c207c82f0717c0a6c126ba7420e",
-  "notes": "Data are bundled locally and rendered without third-party runtime calls. Update deliberately after version verification."
+  "notes": "Official GGG 1.0 preview export normalized to the local graph schema. Exact source coordinates, skill hashes, stats, class overrides and prerequisites retained. Atlas and Genesis remain their separately sourced snapshots.",
+  "releaseStatus": "preview",
+  "sourceCommit": "73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18"
 }

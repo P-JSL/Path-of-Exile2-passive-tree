@@ -36,7 +36,7 @@ const modes={
 };
 const report={
   schemaVersion:1,
-  treeVersion:'0_5',
+  treeVersion:'1_0',
   measurement:'display-text differs from game English source; semantic accuracy is not verified',
   sources:{names:[base.source,extended.source],stats:generated.source},
   modes:{}

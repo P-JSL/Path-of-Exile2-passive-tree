@@ -158,7 +158,7 @@ export function resolvePobTree(build, model, index = build.activeIndex) {
   let ascendancy = candidates.includes(build.ascendancyName) ? build.ascendancyName : '';
   const known = [], unknown = [], ascendancyCounts = new Map();
   for (const id of spec.nodeIds) {
-    const node = model.nodes.get(id);
+    const node = [...(model.classOptions || [])].find(([,n])=>n.options?.[className]?.id===id)?.[1] || model.nodes.get(id);
     if (!node) { unknown.push(id); continue; }
     if (node.ascendancyName) ascendancyCounts.set(node.ascendancyName,(ascendancyCounts.get(node.ascendancyName)||0)+1);
     known.push(node);

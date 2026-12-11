@@ -70,7 +70,7 @@ test('PoB2 import preserves shared/W1/W2 passives and reveals source jewel text'
       <PlayerStat stat="AverageHit" value="5025251.53575"/>
       <PlayerStat stat="EnduranceChargesMax" value="3"/>
     </Build>
-    <Tree activeSpec="1"><Spec title="W1 W2 integration" treeVersion="0_5" nodes="${socketId},${first},${second}">
+    <Tree activeSpec="1"><Spec title="W1 W2 integration" treeVersion="1_0" nodes="${socketId},${first},${second}">
       <WeaponSet1 nodes="${first}"/><WeaponSet2 nodes="${second}"/>
       <Sockets><Socket nodeId="${socketId}" itemId="1"/></Sockets>
     </Spec></Tree><Items activeItemSet="1">
@@ -176,7 +176,7 @@ test('compressed URL-safe PoB2 share codes decode in desktop and touch WebKit', 
   await page.locator('.side-fold').filter({has:page.locator('#pob-code')}).locator('summary').click();
 
   const xml=`<PathOfBuilding2><Build className="Druid" ascendClassName="Oracle" level="60"/>
-    <Tree activeSpec="1"><Spec nodes="${id}" treeVersion="0_5" title="Compressed import"/></Tree>
+    <Tree activeSpec="1"><Spec nodes="${id}" treeVersion="1_0" title="Compressed import"/></Tree>
     </PathOfBuilding2>`;
   const code=deflateSync(Buffer.from(xml,'utf8')).toString('base64')
     .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -201,7 +201,7 @@ test('compressed URL-safe PoB2 share codes decode in desktop and touch WebKit', 
   await expect(page.locator('#pob-code')).toBeEmpty();
   const savedAfter=await page.evaluate(()=>({
     source:sessionStorage.getItem('exile-tree-pob2-source-v1'),
-    plans:JSON.parse(localStorage.getItem('exile-tree-plans-v1')||'{}')
+    plans:JSON.parse(localStorage.getItem('exile-tree-plans-1_0')||'{}')
   }));
   expect(savedAfter.source).toBeNull();
   expect(savedAfter.plans.allocations?.Druid).toBeUndefined();
@@ -448,7 +448,7 @@ test('switching Korean/English re-renders original PoB item details and keeps th
 test('imported-build reset clears only imported plans, requires consent, and works in both views',async ({page,isMobile})=>{
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
-  const planKey='exile-tree-plans-v1',sourceKey='exile-tree-pob2-source-v1';
+  const planKey='exile-tree-plans-1_0',sourceKey='exile-tree-pob2-source-v1';
   await page.addInitScript(({planKey})=>{
     localStorage.setItem(planKey,JSON.stringify({
       className:'Druid',ascendancy:'Oracle',mode:'passive',language:'ko',
@@ -466,7 +466,7 @@ test('imported-build reset clears only imported plans, requires consent, and wor
   await page.locator('#search-clear').click();
 
   const xml=`<PathOfBuilding2><Build className="Druid" ascendClassName="Oracle" level="66"/>
-    <Tree activeSpec="1"><Spec nodes="${id}" treeVersion="0_5" title="Reset test"/></Tree>
+    <Tree activeSpec="1"><Spec nodes="${id}" treeVersion="1_0" title="Reset test"/></Tree>
     </PathOfBuilding2>`;
   for (const action of ['profile','details']) {
     if(isMobile && action==='details') await page.locator('#mobile-settings').click();
@@ -563,7 +563,7 @@ test('imported PoB profile is accessible again from the mobile tree view', async
   await page.locator('#search-clear').click();
   await page.locator('.side-fold').filter({has:page.locator('#pob-code')}).locator('summary').click();
   const xml = '<PathOfBuilding2><Build className="Druid" ascendClassName="Oracle" level="60"/>' +
-    '<Tree activeSpec="1"><Spec nodes="' + id + '" treeVersion="0_5" title="Mobile profile"/></Tree></PathOfBuilding2>';
+    '<Tree activeSpec="1"><Spec nodes="' + id + '" treeVersion="1_0" title="Mobile profile"/></Tree></PathOfBuilding2>';
   await page.locator('#pob-code').fill(xml);
   await page.locator('#pob-import').click();
   await expect(page.locator('#pob-build-stage')).toBeVisible();
@@ -577,7 +577,7 @@ test('imported PoB profile is accessible again from the mobile tree view', async
 test('every new planner visit clears imported builds and migrates legacy saved imports', async ({page,isMobile})=>{
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
-  const planKey='exile-tree-plans-v1',sourceKey='exile-tree-pob2-source-v1';
+  const planKey='exile-tree-plans-1_0',sourceKey='exile-tree-pob2-source-v1';
   await page.goto('/');
   await expect(page.locator('#loading-overlay')).toBeHidden({timeout:45000});
   if(isMobile) await page.locator('#mobile-search').click();
@@ -586,7 +586,7 @@ test('every new planner visit clears imported builds and migrates legacy saved i
   await expect(item).toBeVisible();
   const id=Number(await item.getAttribute('data-node-id'));
   await page.locator('#search-clear').click();
-  const xml=`<PathOfBuilding2><Build className="Druid" ascendClassName="Oracle" level="60"/><Tree activeSpec="1"><Spec nodes="${id}" treeVersion="0_5"/></Tree></PathOfBuilding2>`;
+  const xml=`<PathOfBuilding2><Build className="Druid" ascendClassName="Oracle" level="60"/><Tree activeSpec="1"><Spec nodes="${id}" treeVersion="1_0"/></Tree></PathOfBuilding2>`;
   // A pre-update browser contains both the old source and its applied plans.
   await page.evaluate(({planKey,sourceKey,xml,id})=>{
     localStorage.setItem(planKey,JSON.stringify({

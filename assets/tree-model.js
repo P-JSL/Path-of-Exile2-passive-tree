@@ -7,7 +7,7 @@ export function buildTree(raw) {
   }
   const nodes = new Map();
   const radii = raw.constants.orbitRadii;
-  const angles = raw.constants.orbitAnglesByOrbit;
+  const angles = raw.constants.orbitAnglesByOrbit || [];
   for (const value of Object.values(raw.nodes)) {
     // GGG exports one-based node group numbers, while JSON groups is an array.
     // Object-shaped fixtures and adapters retain their own direct group keys.
@@ -18,8 +18,8 @@ export function buildTree(raw) {
     const n = {
       ...value,
       id: Number(value.skill),
-      x: group.x + Math.sin(a) * r,
-      y: group.y - Math.cos(a) * r,
+      x: Number.isFinite(value.x) ? value.x : group.x + Math.sin(a) * r,
+      y: Number.isFinite(value.y) ? value.y : group.y - Math.cos(a) * r,
       // Preserve the actual GGG group centre for exact circular connectors.
       groupX: group.x,
       groupY: group.y,
@@ -53,7 +53,18 @@ export function buildTree(raw) {
     if (root) classStarts.set(c.name, root.id);
   }
   const ascStarts = new Map([...nodes.values()].filter(n => n.isAscendancyStart).map(n => [n.ascendancyName, n.id]));
-  return { nodes, edges, adjacent, classes: raw.classes.map(c => c.name), ascendancies, classStarts, ascStarts, orbitRadii: [...radii], version: '0_5' };
+  const classOptions = new Map([...nodes].filter(([, n]) => n.options));
+  return { classOptions, nodes, edges, adjacent, classes: raw.classes.map(c => c.name), ascendancies, classStarts, ascStarts, orbitRadii: [...radii], version: raw.version || '1_0' };
+}
+
+/** Apply class-specific GGG overrides without changing graph IDs or positions. */
+export function applyClassOptions(tree, className) {
+  if (tree.activeClass === className) return;
+  for (const [id, base] of tree.classOptions || []) {
+    const option = base.options[className];
+    tree.nodes.set(id, option ? { ...base, ...option, id, skill:base.skill, overrideSkillId:option.id, category:option.isKeystone ? 'keystone' : option.isNotable ? 'notable' : base.category } : base);
+  }
+  tree.activeClass = className;
 }
 
 export function visibleNodes(tree, mode, ascendancy, showOracle) {

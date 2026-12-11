@@ -6,11 +6,11 @@
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-const EXPORT_SHA = 'bd87e6512c92b868542eddfb1ba4ea8b6dc2da36';
+const EXPORT_SHA = '73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18';
 const ROOT = 'https://raw.githubusercontent.com/grindinggear/poe2-skilltree-export/' + EXPORT_SHA + '/assets/';
 const REQUIRED = ['skills.json', 'skills.webp', 'frame.json', 'frame.webp'];
 const OPTIONAL = ['group-background.json', 'group-background.webp'];
-const CLASSES = ['druid', 'huntress', 'mercenary', 'monk', 'ranger', 'sorceress', 'warrior', 'witch'];
+const CLASSES = ['druid', 'duelist', 'shadow', 'huntress', 'mercenary', 'monk', 'ranger', 'sorceress', 'warrior', 'witch'];
 const FILES = [...REQUIRED, ...OPTIONAL, ...CLASSES.flatMap(name => ['background-' + name + '.json', 'background-' + name + '.webp'])];
 
 export function atlasIconKey(node) {

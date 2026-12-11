@@ -2,7 +2,7 @@
 export const ATTRIBUTES = Object.freeze(['str', 'dex', 'int']);
 
 export function anyAttributeAmount(line) {
-  const match = typeof line === 'string' && /^\+?(\d+) to any Attribute$/i.exec(line.trim());
+  const match = typeof line === 'string' && /^\+?(\d+) to any Attribute$/i.exec(line.replace(/\[([^\]|]+)(?:\|([^\]]+))?\]/g, (_, key, label) => label || key).trim());
   return match ? Number(match[1]) : null;
 }
 

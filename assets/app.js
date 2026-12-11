@@ -5,7 +5,7 @@ import {localizePobName,localizePobSlot,localizePobMetric,localizePobItemText,lo
 import { partitionPobWeaponSets } from './weapon-sets.js';
 import { oracleDifference } from './oracle-difference.js';
 import { socketedJewelDetails } from './pob-jewels.js';
-import { buildTree, visibleNodes, shortestAllocationPath, pruneAllocations } from './tree-model.js';
+import { buildTree, applyClassOptions, visibleNodes, shortestAllocationPath, pruneAllocations } from './tree-model.js';
 import { TreeRenderer } from './renderer.js';
 import { buildPassiveSearchIndex, searchPassiveIndex } from './passive-search.js';
 import { buildExtraTree } from './extra-model.js';
@@ -17,7 +17,9 @@ import { validateAllocationRoute, auditAllocations, countUsedPoints, blockedChoi
 const $ = id => document.getElementById(id);
 const DATA_FILES = { passive: './data/tree.json', atlas: './data/atlas.json', genesis: './data/genesis.json' };
 const VALID_MODES = ['passive', 'ascendancy', 'atlas', 'genesis'];
-const KEY = 'exile-tree-plans-v1';
+// Character allocations from pre-1.0 trees cannot be silently reused.
+const KEY = 'exile-tree-plans-1_0';
+const LEGACY_KEY = 'exile-tree-plans-v1';
 const POB_SOURCE_KEY = 'exile-tree-pob2-source-v1';
 let importedPob = null;
 // Imported plans remain editable in this page, but must never become saved plans.
@@ -95,7 +97,7 @@ const t = (key, values = {}) => tr(key, state.language, values);
 function localName(item, mode = state.mode) {
   const source = typeof item === 'string' ? item : item?.name;
   const kind = mode === 'ascendancy' ? 'passive' : mode;
-  const direct = typeof item === 'object' && item !== null ? localeCatalog.nodes?.[kind]?.[item.id]?.name : null;
+  const direct = typeof item === 'object' && item !== null ? localeCatalog.nodes?.[kind]?.[item.overrideSkillId ?? item.id]?.name : null;
   return state.language === 'ko' && direct ? direct : passiveName(source, state.language, localeCatalog);
 }
 const localStat = line => passiveStat(line, state.language, localeCatalog);
@@ -113,7 +115,7 @@ function localizedStats(n, mode = state.mode) {
   // Do not apply a PoE2DB text translation to opaque RePoE internal stat keys.
   // An ID match alone does not prove identical modifier semantics or version.
   const direct = state.language === 'ko' && n.statsSource !== 'internalKeys'
-    ? localeCatalog.nodes?.[kind]?.[n.id]?.stats : null;
+    ? localeCatalog.nodes?.[kind]?.[n.overrideSkillId ?? n.id]?.stats : null;
   if (direct?.length) return direct.map((line, index) => {
     const chosen = mode === 'passive' ? selectedAttributeStat(raw[index], attributeSelection(n.id), state.language) : null;
     return chosen || line;
@@ -202,7 +204,9 @@ function toast(message) {
 }
 function loadSaved() {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+    const current = localStorage.getItem(KEY);
+    const saved = JSON.parse(current || localStorage.getItem(LEGACY_KEY) || '{}');
+    if (!current) { delete saved.allocations; delete saved.ascAllocations; delete saved.attributeChoices; }
     if (saved && typeof saved === 'object') {
       state.allocations = validAllocationRecord(saved.allocations);
       state.ascAllocations = validAllocationRecord(saved.ascAllocations);
@@ -230,6 +234,8 @@ function loadSaved() {
 function applySharedPlan() {
   // Share links are intentionally opt-in and independent of personal local plans.
   const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const version = new URLSearchParams(location.search).get('version');
+  if (version && version !== tree.version) { toast(t('pobVersionWarning',{version,local:tree.version})); return; }
   if (hash.has('p') || hash.has('a') || hash.has('x')) {
     state.allocations = {}; state.ascAllocations = {}; state.extraAllocations = {};
     state.allocations[state.className] = hash.get('p')?.split('.').map(Number).filter(Number.isSafeInteger) ?? [];
@@ -440,6 +446,7 @@ function renderOracleDifference() {
     'oracleDiffShownLegend':'oracleDiffHiddenLegend');
 }
 function scene() {
+  applyClassOptions(tree, state.className);
   const model = activeTree();
   // Keep the same camera when refreshing data for an already displayed tree.
   // A different class/ascendancy/tab is a genuinely different map and retains
@@ -755,7 +762,7 @@ function focusStart() {
 }
 function sharePlan() {
   const url = new URL(location.href); url.search = '';
-  url.searchParams.set('lang', state.language); url.searchParams.set('class', state.className); url.searchParams.set('asc', state.ascendancy); url.searchParams.set('view', state.mode);
+  url.searchParams.set('version', tree.version); url.searchParams.set('lang', state.language); url.searchParams.set('class', state.className); url.searchParams.set('asc', state.ascendancy); url.searchParams.set('view', state.mode);
 
   // Encoded attribute choices are scoped to the selected class and allocated node IDs.
   url.hash = new URLSearchParams({
@@ -1258,7 +1265,7 @@ async function loadTree() {
   const extraPromise = loadExtraTrees();
   extraPromise.catch(error => console.warn('Optional Atlas/Genesis data unavailable:', error));
   try {
-    tree = buildTree(await fetchJSON(DATA_FILES.passive));
+    tree = buildTree(await fetchJSON(DATA_FILES.passive + (APP_REVISION ? '?v=' + encodeURIComponent(APP_REVISION) : '')));
     oracleDiff = oracleDifference(tree);
     if (tree.nodes.size < 4000 || tree.ascendancies.length < 20 || tree.classes.length < 8)
       throw new Error('트리 데이터가 불완전합니다.');
