@@ -80,10 +80,10 @@ export function makePlan(tree,ctx,ordinary,asc,choices){
 const signature=p=>JSON.stringify([p.ids,Object.entries(p.attributes).sort(([a],[b])=>Number(a)-Number(b)),p.attributeIds]);
 const responses={init:'init',loadBuild:'loadBuild',getStats:'stats',getDefence:'defence',getSkills:'skills',exportBuild:'exportBuild'};
 class Engine {
-  constructor(){this.worker=null;this.pending=null;this.id=0;this.closed=false;}
-  close(){
+  constructor(){this.worker=null;this.pending=null;this.id=0;this.closed=false;this.lastLog='';}
+  close(reason='계산 요청 취소'){
     this.closed=true;this.worker?.terminate();this.worker=null;
-    if(this.pending){const p=this.pending;this.pending=null;clearTimeout(p.timer);p.reject(Error('계산 요청 취소'));}
+    if(this.pending){const p=this.pending;this.pending=null;clearTimeout(p.timer);p.reject(Error(reason));}
   }
   async boot(){
     if(this.worker)return;
@@ -94,22 +94,23 @@ class Engine {
     if(v.bridge!==BRIDGE||v.pob!==POB)throw Error('PoB2 1.0 엔진 버전 불일치');
     this.worker=new Worker(new URL('worker.js',ENGINE_BASE),{type:'module'});
     this.worker.onmessage=({data})=>{
-      if(!this.pending||data._id!==this.pending.id)return;
+      if(data?.type==='log'){this.lastLog=String(data.message||'');return;}
+      if(!this.pending||data?._id!==this.pending.id)return;
       const p=this.pending;this.pending=null;clearTimeout(p.timer);
       if(data.type!==responses[p.type]||data.error||data.success===false||data.data?.error||data.data?.success===false)
-        p.reject(Error(String(data.error||data.data?.error||'PoB2 계산 실패')));
+        p.reject(Error(`${p.type}: ${data.error||data.data?.error||this.lastLog||'PoB2 계산 실패'} (응답: ${data.type})`));
       else p.resolve(data);
     };
-    this.worker.onerror=()=>this.close();this.worker.onmessageerror=()=>this.close();
+    this.worker.onerror=e=>this.close('PoB2 Worker 오류: '+(e.message||this.lastLog||'알 수 없는 오류'));this.worker.onmessageerror=()=>this.close('PoB2 Worker 응답 역직렬화 실패');
     await this.request('init');
   }
   request(type,args={}){
     if(!this.worker||this.pending||this.closed)throw Error('PoB2 계산 요청 상태 오류');
     const id=String(++this.id);
     return new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>this.close(),type==='init'?180000:90000);
+      const timer=setTimeout(()=>this.close('PoB2 '+type+' 응답 시간 초과: '+this.lastLog),type==='init'?180000:90000);
       this.pending={id,type,resolve,reject,timer};
-      try{this.worker.postMessage({type,...args,_id:id});}catch{this.close();}
+      try{this.worker.postMessage({type,...args,_id:id});}catch(e){this.close('PoB2 '+type+': '+e.message);}
     });
   }
   async calculate(xml,index,roots){

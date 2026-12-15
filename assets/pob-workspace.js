@@ -7,24 +7,24 @@ const savedKey='exile-tree-pob2-source-v1';
 const child=(node,name)=>Array.from(node?.children||[]).find(el=>el.tagName===name);
 const children=(node,name)=>Array.from(node?.children||[]).filter(el=>el.tagName===name);
 let worker=null, pending=null, requestId=0, ready=false, busy=false, dirty=false;
-let doc=null, engineXml='', dictionary={};
+let doc=null, engineXml='', dictionary={}, lastLog='';
 const responseTypes={init:'init',loadBuild:'loadBuild',getStats:'stats',getSkills:'skills',getDefence:'defence',getConfigOptions:'configOptions',switchMainSkill:'switchMainSkill',setConfig:'setConfig',exportBuild:'exportBuild',allocNode:'allocNode',deallocNode:'deallocNode'};
 const status=(message,error=false)=>{$('status').textContent=message;$('status').dataset.error=String(error);};
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const labelFor=(caption,control)=>{const l=el('label',caption);l.append(control);return l;};
 const name=s=>localizePobName(s,'ko',dictionary);
 const metric=s=>localizePobMetric(s,'ko',dictionary);
-function closeEngine(){
+function closeEngine(reason='계산 엔진 종료'){
   worker?.terminate();worker=null;ready=false;
-  if(pending){const p=pending;pending=null;clearTimeout(p.timer);p.reject(new Error('계산 엔진 종료'));}
+  if(pending){const p=pending;pending=null;clearTimeout(p.timer);p.reject(new Error(reason));}
 }
 function request(type,args={}){
   if(!worker||pending)throw Error('계산 엔진 요청 상태가 올바르지 않습니다.');
   const id=String(++requestId);
   return new Promise((resolve,reject)=>{
-    const timer=setTimeout(()=>{closeEngine();},type==='init'?180000:90000);
+    const timer=setTimeout(()=>{closeEngine('PoB2 '+type+' 응답 시간 초과: '+lastLog);},type==='init'?180000:90000);
     pending={id,type,timer,resolve,reject};
-    try{worker.postMessage({type,...args,_id:id});}catch(e){closeEngine();}
+    try{worker.postMessage({type,...args,_id:id});}catch(e){closeEngine('PoB2 '+type+': '+e.message);}
   });
 }
 async function boot(){
@@ -35,18 +35,19 @@ async function boot(){
   const version=await res.json();
   if(version.bridge!==PIN||version.pob!==POB)throw Error('PoB2 엔진 버전 불일치');
   $('engine-version').textContent='PoB2 '+version.pob.slice(0,12);
+  lastLog='';
   worker=new Worker(new URL('worker.js',base),{type:'module'});
   worker.onmessage=e=>{
     const data=e.data;
-    if(data.type==='log'){if(!ready)status('PoB2 초기화: '+String(data.message).slice(0,300));return;}
+    if(data.type==='log'){lastLog=String(data.message||'');if(!ready)status('PoB2 초기화: '+lastLog.slice(0,300));return;}
     if(!pending||data._id!==pending.id)return;
     const p=pending;pending=null;clearTimeout(p.timer);
     if(data.type!==responseTypes[p.type]||data.error||data.success===false||data.data?.error||data.data?.success===false)
-      p.reject(Error(String(data.error||data.data?.error||'PoB2 엔진 요청 실패')));
+      p.reject(Error(`${p.type}: ${data.error||data.data?.error||lastLog||'PoB2 엔진 요청 실패'} (응답: ${data.type})`));
     else p.resolve(data);
   };
-  worker.onerror=()=>closeEngine();
-  worker.onmessageerror=()=>closeEngine();
+  worker.onerror=e=>closeEngine('PoB2 Worker 오류: '+(e.message||lastLog||'알 수 없는 오류'));
+  worker.onmessageerror=()=>closeEngine('PoB2 Worker 응답 역직렬화 실패');
   await request('init');ready=true;
 }
 function parse(xml){

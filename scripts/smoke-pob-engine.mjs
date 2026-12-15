@@ -40,6 +40,7 @@ try{
 
       // Exercise the actual planner with node sprite requests explicitly forbidden.
       const treePage=await browser.newPage(opts);
+      treePage.on('console',msg=>{if(msg.type()==='error'||msg.text().includes('[Lua]'))console.log(name+' tree: '+msg.text());});
       try{
         const nodeImages=[],treeErrors=[];
         treePage.on('request',req=>{if(/\/data\/visual\/(skills|frame)\.(json|webp)(\?|$)/.test(req.url()))nodeImages.push(req.url());});
@@ -92,6 +93,7 @@ try{
 
       }finally{await treePage.close();}
       const page=await browser.newPage(opts);
+      page.on('console',msg=>{if(msg.type()==='error'||msg.text().includes('[Lua]'))console.log(name+' workspace: '+msg.text());});
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
       await page.goto(url);
