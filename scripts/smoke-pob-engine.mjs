@@ -672,6 +672,17 @@ try{
           return {life,mana,percent,pool:expected};
         });
       }
+      // The pinned native CALCS breakdown uses the same infinity sentinel
+      // in the damage-specific 100% MoM path as in the shared path.
+      await auditCase('damage-specific MoM allocation 100',async()=>{
+        const stats=await defensiveFixture('+300 to maximum Mana\n100% of Lightning Damage is taken from Mana before Life');
+        near('no shared MoM',stats.sharedMindOverMatter,0);
+        near('lightning MoM percent',stats.LightningMindOverMatter,100);
+        const life=stats.LifeHitPool,mana=Math.max(stats.ManaUnreserved,0);
+        near('lightning MoM pool',stats.LightningMoMHitPool,life+mana);
+        for(const type of ['Physical','Fire','Cold','Chaos'])near(type+' unaffected MoM pool',stats[type+'MoMHitPool'],life);
+        return {life,mana,lightning:stats.LightningMoMHitPool,fire:stats.FireMoMHitPool};
+      });
       await auditCase('EB converts flat ES and combines with MoM',async()=>{
         const baseMods='All damage is taken from Mana before Life\nConverts all Energy Shield to Mana';
         const before=await defensiveFixture(baseMods);
