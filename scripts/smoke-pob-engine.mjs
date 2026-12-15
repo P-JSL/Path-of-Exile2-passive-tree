@@ -124,8 +124,24 @@ try{
       const detailStatus=await page.locator('#calc-detail-status').innerText();
       assert.match(detailStatus,/^CALCS /,name+': '+detailStatus);
       assert(await page.locator('#calc-detail-entries details').count()>0,'No actual CALCS breakdown');
-      await page.locator('#calc-detail-entries details').first().locator('summary').click();
-      assert(await page.locator('#calc-detail-entries details[open] pre').count()>0,'Missing original breakdown data');
+      // Native details toggle is asynchronous. Wait for the actual lazy-rendered
+      // breakdown rather than counting DOM nodes immediately after clicking.
+      // Life is a concrete original PoB CALCS breakdown with a slots table.
+      const lifeBreakdown=page.locator('#calc-detail-entries details[data-breakdown-key="Life"]');
+      await lifeBreakdown.waitFor({state:'visible',timeout:10000});
+      await lifeBreakdown.locator('summary').click();
+      const originalBreakdown=lifeBreakdown.locator('pre');
+      await originalBreakdown.waitFor({state:'visible',timeout:10000});
+      const originalText=await originalBreakdown.innerText();
+      const originalData=JSON.parse(originalText);
+      assert(originalData&&typeof originalData==='object'&&Object.hasOwn(originalData,'slots'),name+': Life CALCS breakdown missing original slots data');
+      assert.equal(await lifeBreakdown.locator('pre').count(),1,name+': duplicate breakdown rendering');
+      await lifeBreakdown.locator('summary').click();
+      await originalBreakdown.waitFor({state:'hidden',timeout:10000});
+      await lifeBreakdown.locator('summary').click();
+      await originalBreakdown.waitFor({state:'visible',timeout:10000});
+      assert.equal(await originalBreakdown.innerText(),originalText,name+': breakdown changed after reopening');
+      assert.equal(await lifeBreakdown.locator('pre').count(),1,name+': duplicate breakdown after reopening');
       console.log(name+': raw MAIN and original CALCS breakdown passed; '+detailStatus);
       const exported=await page.locator('#xml').inputValue();
       assert.match(exported,/<PathOfBuilding2[\s>]/);

@@ -245,7 +245,7 @@ function renderCalculationDetails(){
   for(const key of Object.keys(result.entries||{}).sort()){
     const label=localizeCalculatedMetric(key,'ko',dictionary);
     if(query&&!key.toLowerCase().includes(query)&&!label.toLowerCase().includes(query))continue;
-    const d=el('details',undefined,'editor');
+    const d=el('details',undefined,'editor');d.dataset.breakdownKey=key;
     const value=result.values?.[key];const summary=el('summary',label+' ('+key+')'+(value===undefined?'':' · '+formatPobValue(String(value),'ko')));
     d.append(summary);
     // Only render the potentially long engine-authored data when expanded.
