@@ -41,6 +41,10 @@ const fields={
   'Maximum Life':'최대 생명력','Maximum Mana':'최대 마나'
 };
 const metricKeys={
+  // Nightguard is a distinct reservation resource; do not alias it to Spirit or Darkness.
+  Nightguard:"야간 수호(나이트가드)",
+  ReservedNightguard:"점유된 야간 수호(나이트가드)",
+  UnreservedNightguard:"미점유 야간 수호(나이트가드)",
   // Remaining explicit metric labels from CI #172.
   "AilmentWarcryEffect":"상태 이상 관련 함성 효과",
   "AncestralCallCooldown":"선대의 부름 재사용 대기시간",
@@ -1037,7 +1041,7 @@ const breakdownLabels={
   "Total damage from the enemy":"적의 총 피해",
   "Crit":"치명타",
   "NOTE: Having any energy shield when the hit occurs grants 50% chance to avoid stun.":"참고: 피격 시 에너지 보호막이 조금이라도 있으면 기절 회피 확률 50%를 얻습니다.",
-  "POB only applies this modifier when ES > Total incoming damage.":"PoB는 에너지 보호막 > 들어오는 총 피해인 경우에만 이 보정을 적용합니다.",
+  "POB only applies this modifier when ES > Total incoming damage.":"계산 엔진은 에너지 보호막 > 들어오는 총 피해인 경우에만 이 보정을 적용합니다.",
   "This is the average roll of an ailment affecting the enemy if you are constantly attacking":"계속 공격할 때 적에게 적용되는 상태 이상의 평균 굴림입니다.",
   "Uses a weighted average formula when stack potential is over 100%":"예상 중첩 비율이 100%를 초과하면 가중 평균 공식을 사용합니다.",
   "The percentage of your max stacks that are applied on average if you are attacking constantly":"계속 공격할 때 평균적으로 적용되는 최대 중첩 대비 비율입니다.",
@@ -1333,6 +1337,19 @@ export function localizeBreakdownText(value,dict={}){
     .replace(/([\d.]+) seconds per attack$/,'공격당 $1초')
     .replace(/([\d.]+)% of Maximum ailment DPS$/,'최대 상태 이상 DPS의 $1%')
     .replace(/^(Regular Hit|Crit|Average) (HeavyStun|Pin) buildup$/,(whole,hit,kind)=>({'Regular Hit':'일반 명중',Crit:'치명타',Average:'평균'}[hit])+' '+(kind==='HeavyStun'?'강한 기절':'고정')+' 축적량');
+  // Translate only recognized numeric annotations, retaining the operands.
+  out=out.replace(/(\d+(?:\.\d+)?) to (\d+(?:\.\d+)?)(?=\s+\(|$)/g,'$1 ~ $2')
+    .replace(/(\d+(?:\.\d+)?) Life(?=\s+\(|$)/g,'$1 생명력')
+    .replace(/(\d+(?:\.\d+)?) seconds(?=\s+\(|$)/g,'$1초')
+    .replace(/\(([\d.]+)% per second\)/g,'(초당 $1%)')
+    .replace(/\((averaging <= [\d.]+ applications)\)/g,(_,label)=>'('+label.replace(/^averaging <= ([\d.]+) applications$/,'평균 적용 횟수 <= $1회')+')')
+    .replace(/([\d.]+) casts (?:per second|초당)$/,'초당 시전 $1회')
+    .replace(/^If hitting constantly, your average strongest ailment currently achieves ([\d.]+)% of its max damage$/,'계속 명중할 때 가장 강한 상태 이상은 평균적으로 최대 피해의 $1%에 도달합니다.');
+  const requirement=/^(.+?) (\d+\/\d+)$/.exec(out);
+  if(requirement){
+    const gemName=exact(dict.gems,requirement[1]);
+    if(gemName)out=gemName+' '+requirement[2];
+  }
   return offenceLine(defenceLine(out));
 }
 export function breakdownArray(value){
