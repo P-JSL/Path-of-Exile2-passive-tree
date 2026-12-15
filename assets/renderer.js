@@ -1,7 +1,7 @@
 import { getBounds } from './tree-model.js';
 import { clampTreeViewport } from './viewport-limits.js';
 import { ViewportIndex } from './spatial-index.js';
-import { useNormalNodeBatching, vectorNodePaint, vectorNodeRadius, oracleOverlayStyle, canvasPixelRatio } from './render-quality.js';
+import { useNormalNodeBatching, vectorNodePaint, vectorNodeRadius, oracleOverlayStyle, canvasPixelRatio, VECTOR_PATH_LIMIT, nextVectorBatch } from './render-quality.js';
 import { percentile95, pushFrameSample } from './perf-diagnostics.js';
 import { drawAtlasFrame, loadClassArt } from './visual-assets.js';
 
@@ -23,7 +23,10 @@ export class TreeRenderer {
     this.isTouch = window.matchMedia('(pointer:coarse)').matches;
     this.pendingDraw = false;
     this.perfDebug = new URLSearchParams(window.location.search).get('perf') === '1';
+    // A/B mode is restricted to the existing diagnostic URL, never normal use.
+    this.vectorPathLimit = this.perfDebug && new URLSearchParams(window.location.search).get('batch') === 'unbounded' ? Number.MAX_SAFE_INTEGER : VECTOR_PATH_LIMIT;
     this.perfDurations = [];
+    this.perfDrawCount = 0;
     this.perfIntervals = [];
     this.perfLastTimestamp = 0;
     this.perfLastReport = 0;
@@ -203,6 +206,11 @@ export class TreeRenderer {
   }
   recordFrame(timestamp, drawMs) {
     pushFrameSample(this.perfDurations, drawMs);
+    this.perfDrawCount++;
+    if(this.perfHud){
+      this.perfHud.dataset.drawCount=String(this.perfDrawCount);
+      this.perfHud.dataset.drawP95=String(percentile95(this.perfDurations));
+    }
     const delta = timestamp - this.perfLastTimestamp;
     if (this.perfLastTimestamp && delta > 0 && delta < 250)
       pushFrameSample(this.perfIntervals, delta);
@@ -253,17 +261,18 @@ export class TreeRenderer {
       const style = route ? '#e2b868' : activated ? '#69baa9' : selected ? '#b8a174bb' : this.searchActive ? '#465b6f2a' : a.hiddenOracle || b.hiddenOracle ? '#69618a55' : '#66788e54';
       let path;
       if (edgePaths) {
-        path = edgePaths.get(style);
-        if (!path) { path = new Path2D(); edgePaths.set(style, path); }
+        let batches=edgePaths.get(style);
+        if(!batches){batches=[];edgePaths.set(style,batches);}
+        path=nextVectorBatch(batches,()=>new Path2D(),false,this.vectorPathLimit).path;
       } else { path = ctx; ctx.strokeStyle = style; ctx.beginPath(); }
       path.moveTo(px,py);
       if (curved) path.arc(a.groupX*d+offsetX,a.groupY*d+offsetY,radius*d,start,start+sweep,sweep<0);
       else path.lineTo(qx,qy);
       if (!edgePaths) ctx.stroke();
     }
-    if (edgePaths) for (const [style, path] of edgePaths) {
+    if (edgePaths) for (const [style, batches] of edgePaths) {
       ctx.strokeStyle = style;
-      ctx.stroke(path);
+      for(const {path} of batches)ctx.stroke(path);
     }
     const visible = [];
     for (const n of this.viewportIndex.visibleNodes(left, top, right, bottom, margin)) {
@@ -336,7 +345,7 @@ export class TreeRenderer {
   }
   /** Batch ordinary and special vector nodes by paint. Draw interactive rings last. */
   drawVectorNodesBatched(nodes,offsetX,offsetY) {
-    const groups = new Map(), individual = [], labels = [];
+    const groups = new Map(), paints=new Map(), individual = [], labels = [];
     const zoom=this.zoom, ctx=this.ctx;
     const radii={normal:vectorNodeRadius('normal',zoom),special:vectorNodeRadius('notable',zoom)};
     for (const node of nodes) {
@@ -347,22 +356,30 @@ export class TreeRenderer {
           (zoom>=.065 && this.socketedJewelIds.has(node.id))) {
         individual.push(node); continue;
       }
-      const paint=vectorNodePaint(node,allocated,this.searchActive&&!allocated,this.lockedOracle);
       const radius=node.category==='normal'?radii.normal:radii.special;
-      const key=[paint.fill,paint.stroke,paint.alpha,paint.lineWidth,radius,node.category==='socket',paint.inner].join(':');
-      let group=groups.get(key);
-      if(!group){group={path:new Path2D(),inner:node.category!=='normal'&&radius>=4.5?new Path2D():null,paint};groups.set(key,group);}
+      const flags=(allocated?1:0)|(node.hiddenOracle?2:0);
+      const styleKey=node.category+':'+flags;
+      let group=paints.get(styleKey);
+      if(!group){
+        const paint=vectorNodePaint(node,allocated,this.searchActive&&!allocated,this.lockedOracle);
+        const key=[paint.fill,paint.stroke,paint.alpha,paint.lineWidth,radius,node.category==='socket',paint.inner].join(':');
+        group=groups.get(key);
+        if(!group){group={batches:[],paint};groups.set(key,group);}
+        paints.set(styleKey,group);
+      }
+      const batch=nextVectorBatch(group.batches,()=>new Path2D(),node.category!=='normal'&&radius>=4.5,this.vectorPathLimit);
       const x=node.x*zoom+offsetX,y=node.y*zoom+offsetY;
-      if(node.category==='socket')group.path.rect(x-radius,y-radius,radius*2,radius*2);
-      else{group.path.moveTo(x+radius,y);group.path.arc(x,y,radius,0,Math.PI*2);}
-      if(group.inner){group.inner.moveTo(x+radius*.44,y);group.inner.arc(x,y,radius*.44,0,Math.PI*2);}
-      if(zoom>=.2 && !this.isInteracting && (node.category==='keystone'||node.category==='start'))labels.push({node,x,y,radius,alpha:paint.alpha});
+      if(node.category==='socket')batch.path.rect(x-radius,y-radius,radius*2,radius*2);
+      else{batch.path.moveTo(x+radius,y);batch.path.arc(x,y,radius,0,Math.PI*2);}
+      if(batch.inner){batch.inner.moveTo(x+radius*.44,y);batch.inner.arc(x,y,radius*.44,0,Math.PI*2);}
+      if(zoom>=.2 && !this.isInteracting && (node.category==='keystone'||node.category==='start'))labels.push({node,x,y,radius,alpha:group.paint.alpha});
     }
     ctx.save();
-    for(const {path,inner,paint} of groups.values()){
+    for(const {batches,paint} of groups.values()){
       ctx.globalAlpha=paint.alpha;ctx.lineWidth=paint.lineWidth;ctx.fillStyle=paint.fill;ctx.strokeStyle=paint.stroke;
-      ctx.fill(path);ctx.stroke(path);
-      if(inner){ctx.fillStyle=paint.inner;ctx.fill(inner);}
+      for(const {path} of batches)ctx.fill(path);
+      for(const {path} of batches)ctx.stroke(path);
+      if(batches[0]?.inner){ctx.fillStyle=paint.inner;for(const {inner} of batches)ctx.fill(inner);}
     }
     if(labels.length){
       ctx.font='11px sans-serif';ctx.textAlign='center';ctx.fillStyle='#e9dbbb';

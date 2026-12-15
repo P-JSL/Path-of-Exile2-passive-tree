@@ -51,3 +51,18 @@ export function canvasPixelRatio(deviceRatio,touch,width,height){
   const limit=Math.sqrt(3000000/Math.max(1,width*height));
   return Math.max(.5,Math.min(deviceRatio||1,touch?1.5:2,limit));
 }
+
+/** Limit the complexity of each native vector path; giant paths can make
+ * canvas stroke tessellation disproportionately expensive at overview zoom.
+ * All geometry is retained, including curved connections and node interiors.
+ */
+export const VECTOR_PATH_LIMIT=96;
+export function nextVectorBatch(batches, createPath, withInner=false, limit=VECTOR_PATH_LIMIT){
+  let batch=batches[batches.length-1];
+  if(!batch||batch.count>=limit){
+    batch={path:createPath(),inner:withInner?createPath():null,count:0};
+    batches.push(batch);
+  }
+  batch.count++;
+  return batch;
+}

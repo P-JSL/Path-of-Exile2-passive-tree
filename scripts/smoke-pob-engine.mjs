@@ -67,6 +67,30 @@ try{
         assert.deepEqual(nodeImages,[],name+': passive sprite request');
         assert.deepEqual(treeErrors,[],name+': tree rendering error');
         console.log('Vector passive tree '+name+': no sprite requests; pan/zoom passed; '+await treePage.locator('.perf-hud').innerText());
+        // Same runner/browser/viewport comparison. The diagnostic switch changes
+        // only native path size, not graph, camera, allocation or PoB engine.
+        async function sampleOverview(target){
+          const hud=target.locator('.perf-hud');
+          let count=Number(await hud.getAttribute('data-draw-count')||0);
+          for(let i=0;i<12;i++){
+            await target.locator(i%2===0?'#zoom-in':'#fit-all').click();
+            await target.waitForFunction(previous=>Number(document.querySelector('.perf-hud').dataset.drawCount)>previous,count);
+            count=Number(await hud.getAttribute('data-draw-count'));
+          }
+          const p95=Number(await hud.getAttribute('data-draw-p95'));
+          assert(Number.isFinite(p95)&&p95>=0,'Invalid draw performance sample');
+          return p95;
+        }
+        const boundedP95=await sampleOverview(treePage);
+        const baselinePage=await browser.newPage(opts);
+        let unboundedP95;
+        try{
+          await baselinePage.goto(treeUrl+'&batch=unbounded');
+          await baselinePage.locator('#loading-overlay').waitFor({state:'hidden',timeout:45000});
+          await baselinePage.locator('#fit-all').click();
+          unboundedP95=await sampleOverview(baselinePage);
+        }finally{await baselinePage.close();}
+        console.log(name+': overview vector path A/B: bounded P95 '+boundedP95.toFixed(1)+' ms; unbounded P95 '+unboundedP95.toFixed(1)+' ms; change '+(unboundedP95>0?((1-boundedP95/unboundedP95)*100).toFixed(1)+'%':'N/A'));
         const compared=await treePage.evaluate(async xml=>{
           const {LiveComparison}=await import('./assets/pob-live.js');
           return new Promise((resolve,reject)=>{
