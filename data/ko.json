@@ -1635,7 +1635,9 @@
     "Shrines in Water Areas are Worshipped by an additional Pack of Monsters": "수역 지역의 성소를 추가 몬스터 무리가 숭배함",
     "Strongboxes in Mountain Areas grant a random Shrine Buff": "산악 지역의 금고가 무작위 성소 버프 부여",
     "Summoning Circles in City Areas have 5% chance to instead summon a random Citadel Boss": "도시 지역의 소환 의식진이 5% 확률로 대신 무작위 성채 보스를 소환함",
-    "Vaal Cities contain an additional Essence": "바알 도시에 추가 에센스 등장"
+    "Vaal Cities contain an additional Essence": "바알 도시에 추가 에센스 등장",
+    "brequel reward additional jewel catalyst same type chance % 30": "내부 속성: 동일 유형 추가 주얼 기폭제 보상 확률 30%",
+    "brequel reward additional jewel catalyst different type chance % 30": "내부 속성: 다른 유형 추가 주얼 기폭제 보상 확률 30%"
   },
   "fallbackStatsNote": "Provisional exact-string Korean fallback translations from 1.0 deployment coverage logs; source-backed Korean text takes precedence. Original English and values are retained."
 }
