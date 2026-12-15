@@ -497,14 +497,36 @@ try{
       near('global crit chance',crit.PreEffectiveCritChance,Math.min(100,2*spellBase.PreEffectiveCritChance));
       near('critical damage bonus',crit.CritMultiplier,spellBase.CritMultiplier+.5);
       near('critical expectation',crit.CritEffect,1+(crit.CritChance/100)*(crit.CritMultiplier-1));
+      // ConfigOptions.lua: base exposure is 20%; Boss, Pinnacle and Uber
+      // have 50% less exposure effect, and Uber additionally takes 70% less
+      // damage. CalcPerform.lua floors each scaled exposure before applying
+      // the strongest source. Explicit enemy types avoid hidden defaults.
       const enemyRes='<Input name="enemyFireResist" number="40"/>';
-      const resisted=await scaledSpell('',enemyRes);
-      const penetrated=await scaledSpell('Penetrates 10% Fire Resistance',enemyRes);
-      near('40% enemy fire resistance multiplier',resisted.FireEffMult,.6);
-      near('10% fire penetration multiplier',penetrated.FireEffMult,.7);
-      near('penetration does not change pre-mitigation damage',penetrated.FireStoredHitMin,resisted.FireStoredHitMin);
-      const exposed=await scaledSpell('100% chance to inflict Fire Exposure on Hit\nPenetrates 10% Fire Resistance',enemyRes+'<Input name="conditionEnemyFireExposure" boolean="true"/>');
-      near('exposure and penetration multiplier',exposed.FireEffMult,.9);
+      const exposureMod='100% chance to inflict Fire Exposure on Hit';
+      const penetrationMod='Penetrates 10% Fire Resistance';
+      const enemyType=type=>'<Input name="enemyIsBoss" string="'+type+'"/>';
+      const exposureInput=checked=>'<Input name="conditionEnemyFireExposure" boolean="'+checked+'"/>';
+      const exposureResults=[];
+      for(const [type,exposureEffect,damageTakenMore] of [['None',1,1],['Boss',.5,1],['Pinnacle',.5,1],['Uber',.5,.3]]){
+        const inputs=enemyRes+enemyType(type);
+        const expected=(exposure,penetration)=>(1-(40-exposure-penetration)/100)*damageTakenMore;
+        const resisted=await scaledSpell('',inputs);
+        near(type+' resistance only',resisted.FireEffMult,expected(0,0));
+        const penetrated=await scaledSpell(penetrationMod,inputs);
+        near(type+' penetration only',penetrated.FireEffMult,expected(0,10));
+        const exposedOnly=await scaledSpell(exposureMod,inputs+exposureInput(true));
+        const exposure=Math.floor(20*exposureEffect);
+        near(type+' exposure only',exposedOnly.FireEffMult,expected(exposure,0));
+        const exposed=await scaledSpell(exposureMod+'\n'+penetrationMod,inputs+exposureInput(true));
+        near(type+' exposure and penetration',exposed.FireEffMult,expected(exposure,10));
+        const inactive=await scaledSpell(exposureMod+'\n'+penetrationMod,inputs+exposureInput(false));
+        near(type+' exposure disabled',inactive.FireEffMult,expected(0,10));
+        for(const result of [penetrated,exposedOnly,exposed,inactive]){
+          near(type+' pre-mitigation damage unchanged',result.FireStoredHitMin,resisted.FireStoredHitMin);
+        }
+        exposureResults.push({type,exposure,resisted:resisted.FireEffMult,penetrated:penetrated.FireEffMult,exposedOnly:exposedOnly.FireEffMult,combined:exposed.FireEffMult,disabled:inactive.FireEffMult});
+      }
+      console.log(name+': enemy exposure matrix passed '+JSON.stringify(exposureResults));
       // EHP is not one universal life/(1-resist) equation. Compare the same
       // native defensive configuration before/after changing only resistance.
       const defenceBase=await loadRegression(spellFixture('+100 to maximum Life'));
@@ -513,7 +535,7 @@ try{
       near('fire resistance does not alter physical max hit',defenceRes.PhysicalMaximumHitTaken,defenceBase.PhysicalMaximumHitTaken);
       near('fire resistance does not alter life',defenceRes.Life,defenceBase.Life);
       assert(Number.isFinite(defenceRes.TotalEHP)&&defenceRes.TotalEHP>=defenceBase.TotalEHP,name+': EHP regression');
-      console.log(name+': formula matrix passed '+JSON.stringify({baseHit,add: addSpell.FireStoredHitMin,mult:multSpell.FireStoredHitMin,bowBase:attackStat(bowBase,'PhysicalMinBase'),bowLocal:attackStat(bowLocal,'PhysicalMinBase'),crit:crit.CritChance,fireEff:[resisted.FireEffMult,penetrated.FireEffMult,exposed.FireEffMult],maxHit:[defenceBase.FireMaximumHitTaken,defenceRes.FireMaximumHitTaken],ehp:[defenceBase.TotalEHP,defenceRes.TotalEHP]}));
+      console.log(name+': formula matrix passed '+JSON.stringify({baseHit,add: addSpell.FireStoredHitMin,mult:multSpell.FireStoredHitMin,bowBase:attackStat(bowBase,'PhysicalMinBase'),bowLocal:attackStat(bowLocal,'PhysicalMinBase'),crit:crit.CritChance,exposureResults,maxHit:[defenceBase.FireMaximumHitTaken,defenceRes.FireMaximumHitTaken],ehp:[defenceBase.TotalEHP,defenceRes.TotalEHP]}));
       // Real 1.0 passive ID from the repository tree: Electric Amplification.
       await loadRegression(fixtureXml);
       const beforePassiveGain=await gainRate('Fire','Lightning');
