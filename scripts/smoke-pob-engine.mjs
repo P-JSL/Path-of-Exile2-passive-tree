@@ -248,6 +248,20 @@ try{
       console.log(name+': upstream Cast on Dodge regression passed: '+JSON.stringify({MaxEnergy:trigger.MaxEnergy,EnergyPerSecond:trigger.EnergyPerSecond,SkillTriggerRate:trigger.SkillTriggerRate,Speed:trigger.Speed}));
       // spec/System/TestDefence_spec.lua: redirected increased ES applies to Ward.
       const wardXml=fixtureXml.replace('</PathOfBuilding2>', '<Config activeConfigSet="1"><ConfigSet id="1"><CustomModifierBlock enabled="true">+100 to maximum Runic Ward\n100% increased maximum Runic Ward\n100% increased maximum Energy Shield\nIncreases and Reductions to maximum Energy Shield instead apply to Ward</CustomModifierBlock></ConfigSet></Config></PathOfBuilding2>');
+      // Native TestTriggers_spec.lua, Energy Retention: probability-weighted
+      // discrete metre counts, not a continuous 17.5% energy discount.
+      const retentionXml=triggerXml.replace('</Skill>','<Gem nameSpec="Energy Retention" level="1" quality="0" enabled="true" count="1"/></Skill>');
+      const retention=await loadRegression(retentionXml);
+      const retentionExpected=4/(0.65*Math.ceil(70/3.14)+0.35*Math.ceil(35/3.14));
+      near('Energy Retention trigger rate',retention.SkillTriggerRate,retentionExpected);
+      near('Energy Retention maximum energy',retention.MaxEnergy,70);
+      near('Energy Retention speed',retention.Speed,retention.SkillTriggerRate);
+      assert(retention.SkillTriggerRate>trigger.SkillTriggerRate,name+': energy refund not applied');
+      console.log(name+': upstream Energy Retention regression passed: '+retention.SkillTriggerRate);
+      const guaranteedXml=retentionXml.replace('</PathOfBuilding2>','<Config activeConfigSet="1"><ConfigSet id="1"><CustomModifierBlock enabled="true">Trigger skills refund half of Energy spent</CustomModifierBlock></ConfigSet></Config></PathOfBuilding2>');
+      const guaranteed=await loadRegression(guaranteedXml);
+      near('Energy refund cap',guaranteed.SkillTriggerRate,4/Math.ceil(35/3.14));
+      console.log(name+': upstream guaranteed Energy refund cap passed: '+guaranteed.SkillTriggerRate);
       const ward=await loadRegression(wardXml);
       near('Ward',ward.Ward,300);
       console.log(name+': upstream redirected Runic Ward regression passed: '+ward.Ward);
@@ -306,6 +320,35 @@ try{
       assert.equal(jewelInfo.slot,'2',name+': jewel slot lost on export');
       assert.match(jewelInfo.raw,/\+15 to Intelligence/);
       console.log(name+': socketed jewel calculation/edit/export passed: '+noJewel.Int+' -> '+withJewel.Int+' -> '+editedInt);
+      // Native TestPassiveSpec_spec.lua: an amulet-granted Zarokh's Gift
+      // is a free sinister socket. Discover its ID from the engine itself,
+      // then import a Time-Lost Sapphire in the actual Spec/Sockets format.
+      const amulet="Rarity: RARE\nTest Locket\nGold Amulet\n--------\nItem Level: 80\n--------\nAllocates Zarokh's Gift";
+      const timeLost="Rarity: RARE\nTest Mind\nTime-Lost Sapphire\n--------\nItem Level: 80\n--------\n+10 to Intelligence";
+      const grantedXml=itemXml([[1,amulet],[2,timeLost]],[['Amulet',1]]);
+      const grantedBase=await loadRegression(grantedXml);
+      const grant=page.locator('#calc-skill-info [data-granted-node-id]').filter({hasText:'#'});
+      const grantedNodes=await grant.evaluateAll(nodes=>nodes.map(n=>({...n.dataset})));
+      assert.equal(grantedNodes.length,1,name+': unexpected granted sockets '+JSON.stringify(grantedNodes));
+      const node=grantedNodes[0];
+      assert.match(node.grantedNodeId,/^\d+$/);
+      assert.equal(node.free,'true',name+': granted socket consumes a passive point');
+      assert.equal(node.sinister,'true',name+': socket is not sinister');
+      const socketXml='<Sockets><Socket nodeId="'+node.grantedNodeId+'" itemId="2"/></Sockets>';
+      const grantedSaved=await page.locator('#xml').inputValue();
+      const savedNodes=await page.evaluate(xml=>new DOMParser().parseFromString(xml,'application/xml').querySelector('Tree Spec').getAttribute('nodes').split(','),grantedSaved);
+      assert(!savedNodes.includes(node.grantedNodeId),name+': item-granted passive persisted as paid allocation');
+      const withSocket=grantedXml.replace('nodes="50459,56651"/>','nodes="50459,56651">'+socketXml+'</Spec>');
+      const applied=await loadRegression(withSocket);
+      near('granted Time-Lost Sapphire Intelligence',applied.Int,grantedBase.Int+10);
+      const activeGrant=page.locator('#calc-skill-info [data-granted-node-id="'+node.grantedNodeId+'"]');
+      assert.equal(await activeGrant.getAttribute('data-item-id'),'2');
+      assert.equal(await activeGrant.getAttribute('data-radius-active'),'false',name+': radius effects incorrectly applied in sinister socket');
+      assert.match(await page.locator('#items textarea[data-item-id="2"]').locator('..').locator('summary').innerText(),new RegExp(node.grantedNodeId));
+      const removed=await loadRegression(withSocket.replace('<Slot name="Amulet" itemId="1"/>','<Slot name="Amulet" itemId="0"/>'));
+      assert.equal(await page.locator('#calc-skill-info [data-granted-node-id]').count(),0,name+': stale granted socket remains active');
+      near('removed granted jewel Intelligence',removed.Int,grantedBase.Int);
+      console.log(name+': upstream granted sinister socket / radius exclusion / removal passed: '+grantedBase.Int+' -> '+applied.Int+' -> '+removed.Int);
       await page.locator('#reset').click();
       assert.deepEqual(errors,[]);
       console.log(name+': PoB WASM calculation, XML round-trip and reset passed');

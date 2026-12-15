@@ -125,6 +125,13 @@ function renderEditors(){
     const id=slot.getAttribute('itemId');if(!slots.has(id))slots.set(id,[]);
     slots.get(id).push(slot.getAttribute('name'));
   }
+  // Tree jewel sockets are stored in Spec/Sockets, not equipment ItemSet/Slot.
+  for(const socket of children(child(spec,'Sockets'),'Socket')){
+    const id=socket.getAttribute('itemId'),nodeId=socket.getAttribute('nodeId');
+    if(!id||id==='0'||!nodeId)continue;
+    if(!slots.has(id))slots.set(id,[]);
+    slots.get(id).push('패시브 주얼 소켓 #'+nodeId);
+  }
   const itemRows=[];
   for(const item of children(items,'Item')){
     const raw=getItemRaw(item), id=item.getAttribute('id');
@@ -238,6 +245,15 @@ function renderRawOutput(){
     for(const message of [skill.info,skill.info2])if(typeof message==='string'&&message){
       const line=el('p',localizeBreakdownText(message,dictionary));line.title=message;$('calc-skill-info').append(line);
     }
+  }
+  for(const socket of Array.isArray(rawOutput.grantedSockets)?rawOutput.grantedSockets:[]){
+    const line=el('p','부여된 주얼 소켓: '+name(socket.name)+' (#'+socket.nodeId+') · '+(socket.free?'포인트 미소모':'포인트 소모')+' · '+(socket.itemId?'주얼 #'+socket.itemId:'미장착')+' · '+(socket.radiusActive?'반경 효과 적용 중':'반경 효과 미적용'));
+    line.dataset.grantedNodeId=String(socket.nodeId);
+    line.dataset.itemId=String(socket.itemId);
+    line.dataset.free=String(socket.free);
+    line.dataset.sinister=String(socket.sinister);
+    line.dataset.radiusActive=String(socket.radiusActive);
+    $('calc-skill-info').append(line);
   }
   const all={...rawOutput.values,...rawOutput.nonFinite};
   const query=$('calc-raw-search').value.trim().toLowerCase(), frag=document.createDocumentFragment();
