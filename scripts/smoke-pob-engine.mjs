@@ -528,6 +528,42 @@ try{
       console.log(name+': native small-passive radius scaling passed: '+JSON.stringify({allocated:smallIds.length,baseInt:memberInfo.smallBaseInt,unscaled:bonus.Int,scaled:scaled.Int}));
       const restoredRadius=await loadRegression(membershipXml);
       near('restored radius effects',restoredRadius.Int,memberBase.Int);
+      // Historic jewels: pinned ModParser and LegionPassives provide the
+      // conqueror-specific keystone replacement, but seed LUTs are incomplete.
+      const heroicRaw=conqueror=>'Rarity: UNIQUE\nHeroic Tragedy\nTimeless Jewel\n--------\nLimited to: 1 Historic\nRadius: Very Large\n--------\nRemembrancing 1000 songworthy deeds by the line of '+conqueror+'\nPassives in radius are Conquered by the Kalguur\nHistoric';
+      const historicXml=(xml,raw)=>page.evaluate(({xml,raw})=>{
+        const d=new DOMParser().parseFromString(xml,'application/xml'),item=d.querySelector('Items Item[id="1"]');
+        const replacement=d.createElement('Item');replacement.setAttribute('id','1');replacement.textContent=raw;item.replaceWith(replacement);
+        return new XMLSerializer().serializeToString(d);
+      },{xml,raw});
+      const voranaXml=await historicXml(radiusXml,heroicRaw('Vorana'));
+      await loadRegression(voranaXml);
+      const conquered=async()=>page.locator('#calc-skill-info [data-conquered-node-id]').evaluateAll(nodes=>nodes.map(n=>JSON.parse(n.dataset.conqueredKeystone)));
+      const vorana=await conquered();
+      assert(vorana.length>0,name+': no keystones in historic jewel radius');
+      assert(vorana.every(k=>k.currentName==='Black Scythe Training'&&k.faction==='kalguur'&&k.variant===1),name+': unexpected Vorana replacement '+JSON.stringify(vorana));
+      assert(vorana.every(k=>k.stats.includes('Gain no inherent bonus from Strength')&&k.stats.includes('1% increased Energy Shield per 2 Strength')));
+      assert.equal(await page.locator('#calc-skill-info [data-conquest-warning="true"]').count(),1);
+      // Same socket and seed, different conqueror. Preserve all node IDs.
+      const medvedXml=await historicXml(voranaXml,heroicRaw('Medved'));
+      await loadRegression(medvedXml);
+      const medved=await conquered();
+      assert.deepEqual(medved.map(k=>k.nodeId),vorana.map(k=>k.nodeId));
+      assert(medved.every(k=>k.currentName==='Circular Teachings'&&k.variant===2&&k.stats.includes('Gain no inherent bonus from Dexterity')&&k.stats.includes('1% increased Armour per 2 Dexterity')),name+': unexpected Medved replacement '+JSON.stringify(medved));
+      const candidate=medved.find(k=>!k.allocated)||medved[0];
+      if(!candidate.allocated){
+        await page.locator('#node-id').fill(String(candidate.nodeId));
+        await page.locator('#node-add').click();
+        await page.waitForFunction(()=>!document.querySelector('#node-add').disabled&&(document.querySelector('#status').dataset.error==='true'||document.querySelector('#status').textContent.startsWith('PoB2 계산 완료')),null,{timeout:180000});
+        assert.match(await page.locator('#status').innerText(),/^PoB2 계산 완료/);
+      }
+      assert((await conquered()).some(k=>k.nodeId===candidate.nodeId&&k.allocated),name+': converted keystone not allocated');
+      const historicSaved=await page.locator('#xml').inputValue();
+      await loadRegression(historicSaved);
+      assert((await conquered()).some(k=>k.nodeId===candidate.nodeId&&k.allocated&&k.currentName==='Circular Teachings'),name+': historic keystone XML round trip failed');
+      await loadRegression(radiusXml);
+      assert.equal((await conquered()).length,0,name+': stale historic replacement after restoring normal jewel');
+      console.log(name+': native historic keystone replacement / variant / allocation / round trip passed: '+JSON.stringify({count:vorana.length,nodeId:candidate.nodeId,from:vorana[0].currentName,to:medved[0].currentName}));
       await page.locator('#reset').click();
       assert.deepEqual(errors,[]);
       console.log(name+': PoB WASM calculation, XML round-trip and reset passed');

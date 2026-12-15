@@ -280,6 +280,21 @@ function renderRawOutput(){
     line.dataset.weaponSetContext=String(context.set);line.dataset.weaponSet=String(context.weaponSet);
     $('calc-skill-info').append(line);
   }
+  const conquest=rawOutput.conquestCoverage;
+  if(conquest&&(conquest.normal||conquest.notable)){
+    const line=el('p','역사 주얼 계산 제한: 원본 PoB2의 시드별 소형·주요 패시브 변환은 미완성입니다. 배분된 영향권 노드: 소형/능력치 '+conquest.allocatedNormal+'개, 주요 '+conquest.allocatedNotable+'개. 키스톤 변환은 아래 원본 계산 결과를 확인하세요.');
+    line.dataset.conquestWarning='true';$('calc-skill-info').append(line);
+  }
+  for(const keystone of Array.isArray(rawOutput.conqueredKeystones)?rawOutput.conqueredKeystones:[]){
+    const line=el('div',undefined,'calc-conquered-keystone');
+    line.dataset.conqueredNodeId=String(keystone.nodeId);
+    line.dataset.conqueredKeystone=JSON.stringify(keystone);
+    line.append(el('p','키스톤 교체 #'+keystone.nodeId+': '+name(keystone.originalName)+' → '+name(keystone.currentName)+' · '+(keystone.allocated?'배분':'미배분')));
+    for(const stat of Array.isArray(keystone.stats)?keystone.stats:[]){
+      const detail=el('p',localizeBreakdownText(stat,dictionary));detail.title=stat;line.append(detail);
+    }
+    $('calc-skill-info').append(line);
+  }
   const all={...rawOutput.values,...rawOutput.nonFinite};
   const query=$('calc-raw-search').value.trim().toLowerCase(), frag=document.createDocumentFragment();
   for(const key of Object.keys(all).sort()){
