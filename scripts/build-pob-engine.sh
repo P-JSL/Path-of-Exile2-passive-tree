@@ -67,6 +67,14 @@ patch('Classes/CompareBuySimilar', [
 ]);
 // Evaluate receiver once and return nil only for a nil receiver (not false).
 const safe=(receiver,suffix)=>'(function(__pob_v) if __pob_v ~= nil then return __pob_v'+suffix+' end end)('+receiver+')';
+// Translate the pinned LuaJIT expression lambda into an ordinary closure.
+patch('Modules/CalcOffence', [
+  ['|_, key| -> skillCfg.skillCond[key] or cfg.skillCond[key]',
+   'function(_, key) return skillCfg.skillCond[key] or cfg.skillCond[key] end'],
+]);
+patch('Modules/ModParser', [
+  ['SkillType?.[skillTypeMap[skillTypeMaybe]]',safe('SkillType','[skillTypeMap[skillTypeMaybe]]')],
+]);
 patch('Classes/PassiveTreeView', [
   ['connectorHandleQueue.n += 1','connectorHandleQueue.n = connectorHandleQueue.n + 1'],
   ['hoverNode?.name',safe('hoverNode','.name')],
