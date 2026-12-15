@@ -145,7 +145,29 @@ try{
       assert.equal(await originalBreakdown.innerText(),originalText,name+': breakdown changed after reopening');
       assert.equal(await lifeBreakdown.locator('pre').count(),1,name+': duplicate breakdown after reopening');
       assert(await lifeBreakdown.locator('.calc-readable').count()===1,name+': missing readable calculation view');
-      assert(await lifeBreakdown.locator('th').filter({hasText:'기본값'}).count()>0,name+': missing localized calculation table');
+      // Life.slots is optional/possibly empty: the native PoB defence code
+      // initializes it even when no source rows are contributed. Test both
+      // the empty state and a concrete nonempty table from the real engine.
+      const lifeSlots=Object.values(originalData.slots||{});
+      if(!lifeSlots.length){
+        assert.equal(await lifeBreakdown.locator('.calc-empty-slots').count(),1,name+': missing empty Life slots message');
+      }
+      await lifeBreakdown.locator('summary').click();
+      await originalBreakdown.waitFor({state:'hidden',timeout:10000});
+      const evasionBreakdown=page.locator('#calc-detail-entries details[data-breakdown-key="Evasion"]');
+      await evasionBreakdown.locator('summary').click();
+      const evasionRaw=evasionBreakdown.locator('pre');
+      await evasionRaw.waitFor({state:'visible',timeout:10000});
+      const evasionData=JSON.parse(await evasionRaw.innerText());
+      const slotRows=Array.isArray(evasionData.slots)?evasionData.slots:Object.entries(evasionData.slots||{}).filter(([k])=>/^[1-9]\d*$/.test(k)).sort(([a],[b])=>Number(a)-Number(b)).map(([,v])=>v);
+      assert(slotRows.length>0,name+': fixture did not produce original Evasion slot rows: '+JSON.stringify(evasionData.slots));
+      const slotTable=evasionBreakdown.locator('table').filter({has:page.locator('th[title="Base"]')}).last();
+      await slotTable.waitFor({state:'visible',timeout:10000});
+      assert.equal(await slotTable.locator('th[title="Base"]').innerText(),'기본값',name+': missing localized calculation table');
+      assert.equal(await slotTable.locator('tbody tr').count(),slotRows.length,name+': rendered Evasion row count differs from engine');
+      const actualBase=await slotTable.locator('tbody tr td:first-child').evaluateAll(cells=>cells.map(cell=>cell.title));
+      assert.deepEqual(actualBase,slotRows.map(row=>String(row.base)),name+': rendered Evasion values differ from engine');
+      console.log(name+': localized Evasion table '+slotRows.length+' real rows; Life slots '+lifeSlots.length);
       const workspaceBaseline=await page.locator('#calc-raw-values').evaluate(el=>Object.fromEntries([...el.querySelectorAll('tr')].map(row=>[row.children[0].title,row.children[2].textContent])));
       assert.equal(Number(workspaceBaseline.Evasion.replaceAll(',','')),comparedBeforeEvasion,name+': live and workspace Evasion differ');
       assert.match(detailStatus,/계산 근거/,name+': missing breakdown status');

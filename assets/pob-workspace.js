@@ -271,6 +271,9 @@ function renderBreakdownContent(entry){
     }
     wrap.append(table);block.append(el('h4',translate(spec.label)),wrap);
   }
+  if(entry&&typeof entry==='object'&&Object.hasOwn(entry,'slots')&&!breakdownArray(entry.slots).length){
+    block.append(el('p','PoB2 원본에 출처별 계산 행이 없습니다.','calc-empty-slots'));
+  }
   if(!block.children.length)block.append(el('p','이 항목은 원본 구조화 데이터로 확인하세요.'));
   if(typeof entry?.footer==='string')block.append(el('p',translate(entry.footer)));
   block.append(el('p','아래는 번역·표시 가공 전 PoB2 원본 데이터입니다.'));

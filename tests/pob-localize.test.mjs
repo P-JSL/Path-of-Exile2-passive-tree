@@ -103,3 +103,14 @@ test('CALCS labels translate exact source phrases without changing arithmetic',a
   assert.equal(localizeBreakdownText(rows[0].columns[0].label),'기본값');
   assert.deepEqual(input,{slots:{1:{base:7,total:'23.00',source:'Tree'}}});
 });
+
+test('CALCS tables distinguish empty slot maps and native JSON arrays',async()=>{
+  const {breakdownArray,breakdownTables}=await import('../assets/pob-localize.js');
+  assert.deepEqual(breakdownTables({slots:{}}),[]);
+  assert.deepEqual(breakdownTables({slots:[]}),[]);
+  const rows=[{base:7,total:'7.00',source:'Global'}];
+  assert.deepEqual(breakdownArray(rows),rows);
+  assert.deepEqual(breakdownTables({slots:rows})[0].rows,rows);
+  assert.deepEqual(breakdownTables({slots:{1:rows[0]}})[0].rows,rows);
+  assert.deepEqual(breakdownTables({rowList:[{v:0}],colList:[{key:'v',label:'Value'}]})[0].rows,[{v:0}]);
+});

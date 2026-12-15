@@ -335,7 +335,7 @@ const breakdownLabels={
   'inverted hit after penetration':'관통 적용 후 반전 명중',
   'expected roll':'기댓값 굴림','min + (max - min) x expected roll':'최소 + (최대 - 최소) x 기댓값 굴림',
   'per second':'초당','Physical':'물리','Fire':'화염','Cold':'냉기','Lightning':'번개','Chaos':'카오스',
-  'Item':'아이템','Tree':'패시브 트리','MainHand':'주무기','OffHand':'보조무기','Minion':'소환수'
+  'Item':'아이템','Tree':'패시브 트리','Global':'전역','MainHand':'주무기','OffHand':'보조무기','Minion':'소환수'
 };
 export function localizeBreakdownText(value,dict={}){
   const clean=String(value??'').replace(/\^x[0-9a-f]{6}|\^[0-9]/gi,'');
@@ -347,6 +347,8 @@ export function localizeBreakdownText(value,dict={}){
   return out;
 }
 export function breakdownArray(value){
+  // Lua maps use 1-based keys; JSON arrays use 0-based indexes.
+  if(Array.isArray(value))return value.slice();
   if(!value||typeof value!=='object')return [];
   return Object.keys(value).filter(k=>/^[1-9]\d*$/.test(k)).sort((a,b)=>Number(a)-Number(b)).map(k=>value[k]);
 }
