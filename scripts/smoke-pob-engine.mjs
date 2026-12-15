@@ -437,6 +437,52 @@ try{
       assert.equal(await page.locator('#calc-skill-info [data-granted-node-id]').count(),0,name+': stale granted socket remains active');
       near('removed granted jewel Intelligence',removed.Int,grantedBase.Int);
       console.log(name+': upstream granted sinister socket / radius exclusion / removal passed: '+grantedBase.Int+' -> '+applied.Int+' -> '+removed.Int);
+      // Live XML edits must not delete item-granted sockets that native PoB
+      // intentionally excludes from paid allocations. Also filter set 3 nodes.
+      const planEdit=await page.evaluate(async({xml,grantedId})=>{
+        const {editPlanXml}=await import('./assets/pob-live.js');
+        const d=new DOMParser().parseFromString(xml,'application/xml'),spec=d.querySelector('Tree Spec');
+        const socket=d.createElement('Socket');socket.setAttribute('nodeId','56651');socket.setAttribute('itemId','99');spec.querySelector('Sockets').append(socket);
+        const set=d.createElement('WeaponSet3');set.setAttribute('nodes','50459,56651');spec.append(set);
+        const original=new XMLSerializer().serializeToString(d);
+        const edited=new DOMParser().parseFromString(editPlanXml(original,0,{ids:[50459],attributeIds:[],attributes:{}}),'application/xml');
+        const result=edited.querySelector('Tree Spec');
+        return {granted:result.querySelector('Sockets Socket[nodeId="'+grantedId+'"]')?.getAttribute('itemId'),removed:!!result.querySelector('Sockets Socket[nodeId="56651"]'),set3:result.querySelector('WeaponSet3').getAttribute('nodes')};
+      },{xml:withSocket,grantedId:node.grantedNodeId});
+      assert.deepEqual(planEdit,{granted:'2',removed:false,set3:'50459'});
+      console.log(name+': live plan preserves granted sockets and filters weapon set 3 passed');
+      // Native TestPassiveSpec_spec.lua: allocated normal socket 60735 and
+      // a Time-Lost Sapphire with Large radius, plus opposite-set skill contexts.
+      const radiusJewel=timeLost.replace('Item Level: 80','Radius: Large\n--------\nItem Level: 80');
+      const radiusFixture=itemXml([[1,radiusJewel]],[]).replace(/<Skill enabled="true"[\s\S]*?<\/Skill>/,
+        group(gem('Spark'),1).replace('<Skill ','<Skill set1="true" set2="false" ')+group(gem('Elemental Weakness'),1).replace('<Skill ','<Skill set1="false" set2="true" '));
+      await loadRegression(radiusFixture);
+      await page.locator('#node-id').fill('60735');
+      await page.locator('#node-add').click();
+      await page.waitForFunction(()=>!document.querySelector('#node-add').disabled&&(document.querySelector('#status').dataset.error==='true'||document.querySelector('#status').textContent.startsWith('PoB2 계산 완료')),null,{timeout:180000});
+      assert.match(await page.locator('#status').innerText(),/^PoB2 계산 완료/);
+      const allocatedXml=await page.locator('#xml').inputValue();
+      const radiusXml=await page.evaluate(xml=>{
+        const d=new DOMParser().parseFromString(xml,'application/xml'),spec=d.querySelector('Tree Spec');
+        if(!spec.getAttribute('nodes').split(',').includes('60735'))throw Error('Native socket allocation missing');
+        let sockets=spec.querySelector('Sockets');
+        if(!sockets){sockets=d.createElement('Sockets');spec.append(sockets);}
+        const socket=d.createElement('Socket');socket.setAttribute('nodeId','60735');socket.setAttribute('itemId','1');sockets.append(socket);
+        return new XMLSerializer().serializeToString(d);
+      },allocatedXml);
+      const radiusBase=await loadRegression(allocatedXml);
+      const radiusApplied=await loadRegression(radiusXml);
+      near('normal radius jewel Intelligence',radiusApplied.Int,radiusBase.Int+10);
+      assert.equal(await page.locator('#calc-skill-info [data-radius-node-id="60735"]').getAttribute('data-item-id'),'1');
+      assert.equal(await page.locator('#calc-skill-info [data-weapon-set-context="2"]').getAttribute('data-weapon-set'),'2');
+      const radiusExport=await page.locator('#xml').inputValue();
+      const radiusReload=await loadRegression(radiusExport);
+      near('radius jewel XML round trip',radiusReload.Int,radiusApplied.Int);
+      assert.equal(await page.locator('#calc-skill-info [data-radius-node-id="60735"]').count(),1);
+      const radiusRemoved=await loadRegression(allocatedXml);
+      near('radius jewel removed',radiusRemoved.Int,radiusBase.Int);
+      assert.equal(await page.locator('#calc-skill-info [data-radius-node-id="60735"]').count(),0);
+      console.log(name+': upstream normal radius jewel and opposite weapon-set context passed: '+radiusBase.Int+' -> '+radiusApplied.Int+' -> '+radiusRemoved.Int);
       await page.locator('#reset').click();
       assert.deepEqual(errors,[]);
       console.log(name+': PoB WASM calculation, XML round-trip and reset passed');

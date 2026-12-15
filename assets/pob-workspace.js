@@ -266,6 +266,16 @@ function renderRawOutput(){
     line.dataset.radiusActive=String(socket.radiusActive);
     $('calc-skill-info').append(line);
   }
+  for(const socket of Array.isArray(rawOutput.radiusSockets)?rawOutput.radiusSockets:[]){
+    const line=el('p','반경 효과 계산 대상: 패시브 주얼 소켓 #'+socket.nodeId+' · 주얼 #'+socket.itemId);
+    line.dataset.radiusNodeId=String(socket.nodeId);line.dataset.itemId=String(socket.itemId);
+    $('calc-skill-info').append(line);
+  }
+  for(const context of Array.isArray(rawOutput.weaponSetContexts)?rawOutput.weaponSetContexts:[]){
+    const line=el('p','보조 스킬 계산 무기 세트: '+context.weaponSet);
+    line.dataset.weaponSetContext=String(context.set);line.dataset.weaponSet=String(context.weaponSet);
+    $('calc-skill-info').append(line);
+  }
   const all={...rawOutput.values,...rawOutput.nonFinite};
   const query=$('calc-raw-search').value.trim().toLowerCase(), frag=document.createDocumentFragment();
   for(const key of Object.keys(all).sort()){

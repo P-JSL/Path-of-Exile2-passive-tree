@@ -34,11 +34,16 @@ export function numericMetrics(stats,defence,skills){
 /** Keep the original source immutable; edit only selected spec and preserve unrelated XML. */
 export function editPlanXml(xml,index,plan){
   const doc=parse(xml),{tree,spec}=specAt(doc,index),ids=new Set(unique(plan.ids));
+  const originalIds=new Set(csv(spec.getAttribute('nodes')));
   tree.setAttribute('activeSpec',String(index+1));spec.setAttribute('nodes',[...ids].join(','));
-  for(const tag of ['WeaponSet1','WeaponSet2']){
-    const e=child(spec,tag);if(e)e.setAttribute('nodes',csv(e.getAttribute('nodes')).filter(id=>ids.has(id)).join(','));
+  for(const e of Array.from(spec.children).filter(e=>/^WeaponSet[1-9]\d*$/.test(e.tagName)))
+    e.setAttribute('nodes',csv(e.getAttribute('nodes')).filter(id=>ids.has(id)).join(','));
+  // Native PoB saves item-granted sockets outside the paid nodes attribute.
+  // Remove only explicitly deallocated paid nodes; let the engine resolve grants.
+  for(const socket of children(child(spec,'Sockets'),'Socket')){
+    const nodeId=Number(socket.getAttribute('nodeId'));
+    if(originalIds.has(nodeId)&&!ids.has(nodeId))socket.remove();
   }
-  for(const socket of children(child(spec,'Sockets'),'Socket'))if(!ids.has(Number(socket.getAttribute('nodeId'))))socket.remove();
   if(spec.hasAttribute('masteryEffects')){
     const pairs=String(spec.getAttribute('masteryEffects')).match(/\{\d+,\d+\}/g)||[];
     spec.setAttribute('masteryEffects',pairs.filter(p=>ids.has(Number(p.slice(1,p.indexOf(','))))).join(','));
@@ -127,7 +132,8 @@ class Engine {
     const missing=[...wanted].filter(id=>!actual.has(id)&&!ignored.has(id)),extra=[...actual].filter(id=>!wanted.has(id)&&!ignored.has(id));
     if(missing.length||extra.length)throw Error('PoB2 배분 불일치: '+missing.concat(extra).slice(0,8).join(', '));
     const setKey=(el,tag)=>unique(csv(el?.getAttribute(tag))).join(',');
-    for(const tag of ['WeaponSet1','WeaponSet2'])if(setKey(child(spec,tag),'nodes')!==setKey(child(expected,tag),'nodes'))throw Error('PoB2 무기 세트 배분 불일치');
+    const weaponTags=new Set([...expected.children,...spec.children].map(e=>e.tagName).filter(tag=>/^WeaponSet[1-9]\d*$/.test(tag)));
+    for(const tag of weaponTags)if(setKey(child(spec,tag),'nodes')!==setKey(child(expected,tag),'nodes'))throw Error('PoB2 무기 세트 배분 불일치: '+tag);
     const want=child(child(expected,'Overrides'),'AttributeOverride'),got=child(child(spec,'Overrides'),'AttributeOverride');
     for(const tag of ['strNodes','dexNodes','intNodes'])if(csv(want?.getAttribute(tag)).some(id=>!csv(got?.getAttribute(tag)).includes(id)))throw Error('PoB2 능력치 선택 불일치');
     return values;
