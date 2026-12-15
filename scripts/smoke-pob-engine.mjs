@@ -683,14 +683,44 @@ try{
         for(const type of ['Physical','Fire','Cold','Chaos'])near(type+' unaffected MoM pool',stats[type+'MoMHitPool'],life);
         return {life,mana,lightning:stats.LightningMoMHitPool,fire:stats.FireMoMHitPool};
       });
+      // CalcDefence.lua resource conversion puts flat ES in ExtraMana
+      // BEFORE the destination mana INC/MORE bucket. The fixture already
+      // scales 100 flat mana to 105; assert an independent direct-mana control
+      // and the exact observed fixture delta, not an unscaled 100 assumption.
       await auditCase('EB converts flat ES and combines with MoM',async()=>{
         const baseMods='All damage is taken from Mana before Life\nConverts all Energy Shield to Mana';
         const before=await defensiveFixture(baseMods);
-        const after=await defensiveFixture(baseMods+'\n+100 to Energy Shield');
-        near('converted ES is zero',after.EnergyShield,0);
-        near('converted flat ES increases mana',after.Mana-before.Mana,100);
-        near('converted mana increases MoM pool',after.sharedMoMHitPool-before.sharedMoMHitPool,100);
-        return {mana:[before.Mana,after.Mana],pool:[before.sharedMoMHitPool,after.sharedMoMHitPool]};
+        const direct=await defensiveFixture(baseMods+'\n+100 to maximum Mana');
+        const converted=await defensiveFixture(baseMods+'\n+100 to Energy Shield');
+        const sourceScaled=await defensiveFixture(baseMods+'\n+100 to Energy Shield\n100% increased maximum Energy Shield');
+        const expectedDelta=105;
+        near('direct flat mana destination scaling',direct.Mana-before.Mana,expectedDelta);
+        for(const [label,stats] of [['before',before],['direct',direct],['converted',converted],['source scaled',sourceScaled]]){
+          near(label+' converted ES is zero',stats.EnergyShield,0);
+          near(label+' shared MoM pool',stats.sharedMoMHitPool,stats.LifeHitPool+Math.max(stats.ManaUnreserved,0));
+          for(const type of damageTypes)near(label+' '+type+' MoM pool',stats[type+'MoMHitPool'],stats.sharedMoMHitPool);
+        }
+        near('converted flat ES increases mana',converted.Mana-before.Mana,expectedDelta);
+        near('conversion equivalent to direct flat mana',converted.Mana,direct.Mana);
+        near('source ES INC does not scale converted mana',sourceScaled.Mana,converted.Mana);
+        near('converted available mana increases MoM pool',converted.sharedMoMHitPool-before.sharedMoMHitPool,expectedDelta);
+        near('direct and converted MoM pools match',converted.sharedMoMHitPool,direct.sharedMoMHitPool);
+        return {mana:[before.Mana,direct.Mana,converted.Mana,sourceScaled.Mana],delta:expectedDelta,pool:[before.sharedMoMHitPool,converted.sharedMoMHitPool]};
+      });
+      // The same conversion is scaled by explicit destination MORE as well.
+      // Compare independent baselines under the identical mana modifier.
+      await auditCase('EB destination mana MORE scaling',async()=>{
+        const mods='All damage is taken from Mana before Life\nConverts all Energy Shield to Mana\n100% more maximum Mana';
+        const base=await defensiveFixture(mods);
+        const direct=await defensiveFixture(mods+'\n+100 to maximum Mana');
+        const converted=await defensiveFixture(mods+'\n+100 to Energy Shield');
+        const expectedDelta=105*2;
+        near('direct flat mana with MORE',direct.Mana-base.Mana,expectedDelta);
+        near('converted flat ES with destination MORE',converted.Mana-base.Mana,expectedDelta);
+        near('converted ES is zero',converted.EnergyShield,0);
+        near('converted mana available to MoM',converted.sharedMoMHitPool-base.sharedMoMHitPool,expectedDelta);
+        near('direct and converted MoM pools with MORE',direct.sharedMoMHitPool,converted.sharedMoMHitPool);
+        return {mana:[base.Mana,direct.Mana,converted.Mana],delta:expectedDelta,pool:[base.sharedMoMHitPool,converted.sharedMoMHitPool]};
       });
       // A full one-way shift avoids the upstream approximate mixed-pool solver.
       // The target resistance is used, not the original damage type.
