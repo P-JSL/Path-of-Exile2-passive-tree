@@ -114,3 +114,22 @@ test('CALCS tables distinguish empty slot maps and native JSON arrays',async()=>
   assert.deepEqual(breakdownTables({slots:{1:rows[0]}})[0].rows,rows);
   assert.deepEqual(breakdownTables({rowList:[{v:0}],colList:[{key:'v',label:'Value'}]})[0].rows,[{v:0}]);
 });
+
+test('native trigger annotations preserve numeric operands and unknown source text',async()=>{
+  const {localizeBreakdownText}=await import('../assets/pob-localize.js');
+  const cases=[
+    ['= 70 ^8(maximum Energy)','= 70 (최대 에너지)'],
+    ['x 1.57 ^8(increased Energy gained)','x 1.57 (에너지 획득량 증가)'],
+    ['= 3.14 ^8(Energy per dodge roll metre, rounded down to 0.01)','= 3.14 (구르기 이동 거리(m)당 에너지, 0.01 단위 내림)'],
+    ['/ 19.15 ^8(average dodge roll metres to reach 70 maximum Energy, 35% chance per skill to refund half of the Energy spent)','/ 19.15 (평균 구르기 이동 거리(m) · 최대 에너지 70 도달까지, 스킬별 소모 에너지 절반 반환 확률 35%)'],
+    ['^8(4 whole metres of a 4.60m roll, 1.00 rolls per second)','(구르기 4.60m 중 정수 거리 4m, 초당 구르기 1.00회)'],
+    ['^8(1.000s roll time, 1s / sqrt(1.00 roll speed x movement speed) / 1.00 action speed)','(구르기 시간 1.000초, 1초 / sqrt(1.00 구르기 속도 x 이동 속도) / 1.00 행동 속도)'],
+    ['^80.50 Freezes per second, 200.00 base Energy each (Monster Power x 10)','초당 동결 0.50회, 각각 기본 에너지 200.00 (몬스터 위력 x 10)'],
+    ['^8(frozen for 4.00s, each Freeze adds 500% to the Freeze threshold for 14s, stacking)','(동결 4.00초, 동결마다 한계치 500% 증가 (14초, 중첩))'],
+    ['1 / 0.200s ^8(cooldown, rounded up to nearest server tick)','1 / 0.200s (재사용 대기시간, 서버 틱 단위 올림)'],
+    ['x 1.50 ^8(unknown future condition)','x 1.50 (unknown future condition)'],
+    ['= 0.123456 ^8per second','= 0.123456 초당']
+  ];
+  for(const [source,expected] of cases)assert.equal(localizeBreakdownText(source),expected,source);
+  assert.equal(localizeBreakdownText('3.00 ^8(base Energy per Elemental Ailment from Spark)',d),'3.00 (원소 상태 이상당 기본 에너지 · 전기불꽃)');
+});
