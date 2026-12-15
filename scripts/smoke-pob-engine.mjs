@@ -808,6 +808,71 @@ try{
         assert(mixed.FireMaximumHitTaken>base.FireMaximumHitTaken&&mixed.FireMaximumHitTaken<base.LightningMaximumHitTaken,'mixed hit outside endpoint bounds');
         return {fire:base.FireMaximumHitTaken,lightning:base.LightningMaximumHitTaken,expected,actual:mixed.FireMaximumHitTaken};
       });
+      // CalcPerform.lua: configured Shock magnitude contributes to the
+      // enemy's additive DamageTaken bucket, not the player's base damage.
+      await auditCase('configured shock magnitude and cap',async()=>{
+        const baseInputs=enemyRes+enemyType('None');
+        const results=[];
+        for(const [enabled,magnitude] of [[false,30],[true,10],[true,30],[true,100],[true,150]]){
+          const inputs=baseInputs+'<Input name="conditionEnemyShocked" boolean="'+enabled+'"/><Input name="conditionShockEffect" number="'+magnitude+'"/>';
+          const stats=await scaledSpell('',inputs);
+          const expected=enabled?Math.min(magnitude,100):0;
+          near('configured shock current magnitude',stats.CurrentShock??0,expected);
+          near('configured shock damage taken',stats.FireEffMult,.6*(1+expected/100));
+          near('shock leaves pre-mitigation damage unchanged',stats.FireStoredHitMin,spellBase.FireStoredHitMin);
+          results.push({enabled,magnitude,current:stats.CurrentShock??0,mult:stats.FireEffMult});
+        }
+        return results;
+      });
+      // ActorCondition tags must evaluate the enemy, not the player's state.
+      // Toggle chilled/frozen independently; both INC modifiers share a bucket.
+      await auditCase('chilled and frozen enemy condition matrix',async()=>{
+        const mods='50% increased Damage against Chilled Enemies\n30% increased Damage against Frozen Enemies';
+        const results=[];
+        for(const [chilled,frozen] of [[false,false],[true,false],[false,true],[true,true],[false,false]]){
+          const inputs='<Input name="conditionEnemyChilled" boolean="'+chilled+'"/><Input name="conditionEnemyFrozen" boolean="'+frozen+'"/>';
+          const stats=await scaledSpell(mods,inputs);
+          near('conditional damage INC',stats.FireStoredHitMin,baseHit+(chilled?50:0)+(frozen?30:0));
+          results.push({chilled,frozen,hit:stats.FireStoredHitMin});
+        }
+        return results;
+      });
+      // Crit probability is evaluated before the expected extra damage.
+      // Lucky uses two independent rolls, and NeverCrit overrides the chance.
+      await auditCase('lucky crit, chance cap and attack-only crit prevention',async()=>{
+        const base=await scaledSpell('');
+        const lucky=await scaledSpell('Your Critical Hit Chance is Lucky');
+        near('lucky effective crit',lucky.CritChance,100*(1-(1-base.CritChance/100)**2));
+        near('lucky does not change pre-effective crit',lucky.PreEffectiveCritChance,base.PreEffectiveCritChance);
+        const capped=await scaledSpell('10000% increased Critical Hit Chance');
+        near('crit chance cap',capped.PreEffectiveCritChance,100);
+        const none=await scaledSpell('Never deal Critical Hits');
+        near('never crit chance',none.CritChance,0);
+        const attackOnly=await scaledSpell('Never deal Critical Hits with Attacks');
+        near('attack-only restriction not applied to spell',attackOnly.CritChance,base.CritChance);
+        const noBonus=await scaledSpell('You have no Critical Damage Bonus');
+        near('no crit damage bonus',noBonus.CritMultiplier,1);
+        near('no crit bonus expectation',noBonus.CritEffect,1);
+        near('no crit bonus retains chance',noBonus.CritChance,base.CritChance);
+        return {base:base.CritChance,lucky:lucky.CritChance,capped:capped.CritChance,never:none.CritChance,noBonus:noBonus.CritMultiplier};
+      });
+      // Use the already proven native CoA/Frostbolt source fixture, changing
+      // freeze duration only. Buildup and hit rate must remain independent.
+      await auditCase('freeze duration vs buildup independence',async()=>{
+        await loadRegression(freezeFixture('300% increased Freeze Buildup'));
+        const base=freezeInputs(await readSource());
+        await loadRegression(freezeFixture('300% increased Freeze Buildup\n50% increased Freeze Duration\n20% reduced Freeze Duration'));
+        const longer=freezeInputs(await readSource());
+        near('freeze duration additive scaling',longer.duration,base.duration+4*.3);
+        near('duration does not change buildup',longer.buildup,base.buildup);
+        near('duration does not change hit rate',longer.rate,base.rate);
+        await loadRegression(freezeFixture('700% increased Freeze Buildup'));
+        const moreBuildup=freezeInputs(await readSource());
+        near('buildup does not change duration',moreBuildup.duration,base.duration);
+        near('buildup does not change hit rate',moreBuildup.rate,base.rate);
+        assert(moreBuildup.buildup>base.buildup,'additional freeze buildup not applied');
+        return {base,longer,moreBuildup};
+      });
       console.log(name+': comprehensive formula audit '+JSON.stringify({failed:matrixFailures.length,errors:matrixFailures.map(e=>e.message)}));
       // Real 1.0 passive ID from the repository tree: Electric Amplification.
       await loadRegression(fixtureXml);
