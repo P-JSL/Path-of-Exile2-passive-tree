@@ -246,6 +246,17 @@ function renderRawOutput(){
       const line=el('p',localizeBreakdownText(message,dictionary));line.title=message;$('calc-skill-info').append(line);
     }
   }
+  if(rawOutput.triggerSource){
+    const labels={HitSpeed:'적중 속도',DpsMultiplier:'DPS 배율',HitChance:'명중 확률 (%)',ShockChance:'감전 확률 (%)',FreezeBuildupAvg:'평균 동결 축적',FreezeDurationMod:'동결 지속시간 배율',CritChance:'치명타 확률 (%)'};
+    const source=el('div',undefined,'calc-trigger-source');
+    source.append(el('strong','발동 원인 스킬의 원본 계산값 (MAIN)'));
+    for(const [key,value] of Object.entries(rawOutput.triggerSource)){
+      if(typeof value!=='number'||!Number.isFinite(value))continue;
+      const line=el('p',(labels[key]||key)+': '+formatPobValue(String(value),'ko'));
+      line.dataset.sourceMetric=key;line.dataset.rawValue=String(value);line.title=String(value);source.append(line);
+    }
+    $('calc-skill-info').append(source);
+  }
   for(const socket of Array.isArray(rawOutput.grantedSockets)?rawOutput.grantedSockets:[]){
     const line=el('p','부여된 주얼 소켓: '+name(socket.name)+' (#'+socket.nodeId+') · '+(socket.free?'포인트 미소모':'포인트 소모')+' · '+(socket.itemId?'주얼 #'+socket.itemId:'미장착')+' · '+(socket.radiusActive?'반경 효과 적용 중':'반경 효과 미적용'));
     line.dataset.grantedNodeId=String(socket.nodeId);

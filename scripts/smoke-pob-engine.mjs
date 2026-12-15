@@ -262,6 +262,43 @@ try{
       const guaranteed=await loadRegression(guaranteedXml);
       near('Energy refund cap',guaranteed.SkillTriggerRate,4/Math.ceil(35/3.14));
       console.log(name+': upstream guaranteed Energy refund cap passed: '+guaranteed.SkillTriggerRate);
+      // Native TestTriggers_spec.lua: multiple socketed skills share the
+      // same trigger frequency and roll refunds independently.
+      // Pinned act_int.lua: CometPlayer.castTime = 2.4; Spark = 0.7.
+      const cometCost=240,sparkCost=70,totalEnergy=cometCost+sparkCost;
+      const multiXml=retentionXml.replace('<Gem nameSpec="Spark"', '<Gem nameSpec="Comet" level="20" quality="0" enabled="true" count="1"/><Gem nameSpec="Spark"');
+      const outcomes=[[0,.65*.65],[sparkCost/2,.65*.35],[cometCost/2,.65*.35],[(cometCost+sparkCost)/2,.35*.35]];
+      const multiExpected=4/outcomes.reduce((sum,[refund,p])=>sum+p*Math.ceil((totalEnergy-refund)/3.14),0);
+      const multiComet=await loadRegression(multiXml);
+      near('multi Comet MaxEnergy',multiComet.MaxEnergy,totalEnergy);
+      near('multi Comet refund rate',multiComet.SkillTriggerRate,multiExpected);
+      const multiSpark=await loadRegression(multiXml.replace('mainActiveSkill="2" mainActiveSkillCalcs="2"','mainActiveSkill="3" mainActiveSkillCalcs="3"'));
+      near('multi Spark MaxEnergy',multiSpark.MaxEnergy,totalEnergy);
+      near('multi Spark refund rate',multiSpark.SkillTriggerRate,multiExpected);
+      console.log(name+': upstream independent multi-skill Energy refunds passed: '+multiComet.SkillTriggerRate+' / '+multiSpark.SkillTriggerRate);
+      // Native TestTriggers_spec.lua: CoA Spark -> Comet. Compare the native
+      // cached triggering skill's shock events to the resulting meta energy.
+      const gem=(name,level=20)=>'<Gem nameSpec="'+name+'" level="'+level+'" quality="0" enabled="true" count="1"/>';
+      const group=(gems,index)=>'<Skill enabled="true" includeInFullDPS="true" mainActiveSkill="'+index+'" mainActiveSkillCalcs="'+index+'">'+gems+'</Skill>';
+      const coaXml=fixtureXml.replace('mainSocketGroup="1"','mainSocketGroup="2"').replace(/<Skill enabled="true"[\s\S]*?<\/Skill>/,group(gem('Spark'),1)+group(gem('Cast on Elemental Ailment')+gem('Comet'),2))
+        .replace('</PathOfBuilding2>','<Config activeConfigSet="1"><ConfigSet id="1"><Input name="monsterPower" number="20"/></ConfigSet></Config></PathOfBuilding2>');
+      const coa=await loadRegression(coaXml);
+      const sourceStats=await page.locator('#calc-skill-info [data-source-metric]').evaluateAll(nodes=>Object.fromEntries(nodes.map(n=>[n.dataset.sourceMetric,Number(n.dataset.rawValue)])));
+      const shocksPerSecond=sourceStats.HitSpeed*sourceStats.DpsMultiplier*sourceStats.HitChance/100*sourceStats.ShockChance/100;
+      assert(Number.isFinite(shocksPerSecond)&&shocksPerSecond>0,name+': missing real Shock source metrics '+JSON.stringify(sourceStats));
+      assert.match(await page.locator('#calc-skill-info').innerText(),/Cast on Elemental Ailment's Trigger: Spark/);
+      near('CoA maximum energy',coa.MaxEnergy,cometCost);
+      near('CoA shock energy rate',coa.EnergyPerSecond,31.4*shocksPerSecond);
+      near('CoA shock trigger rate',coa.SkillTriggerRate,shocksPerSecond/Math.ceil(cometCost/31.4-1e-9));
+      console.log(name+': upstream CoA Shock regression passed: '+JSON.stringify({shocksPerSecond,energy:coa.EnergyPerSecond,rate:coa.SkillTriggerRate}));
+      // No trigger source: report native self-cast warning, not false proc DPS.
+      const noSourceXml=fixtureXml.replace(/<Skill enabled="true"[\s\S]*?<\/Skill>/,group(gem('Cast on Critical')+gem('Comet'),2));
+      await loadRegression(noSourceXml);
+      const noSourceInfo=await page.locator('#calc-skill-info').innerText();
+      assert.match(noSourceInfo,/치명타 시 발동을 유발할 스킬이 없습니다/);
+      assert.match(noSourceInfo,/직접 시전하는 것으로 가정한 DPS/);
+      assert(!noSourceInfo.includes('· 발동형'),name+': unsupported source labeled triggered');
+      console.log(name+': upstream no-source self-cast warning passed');
       const ward=await loadRegression(wardXml);
       near('Ward',ward.Ward,300);
       console.log(name+': upstream redirected Runic Ward regression passed: '+ward.Ward);
