@@ -291,6 +291,46 @@ try{
       near('CoA shock energy rate',coa.EnergyPerSecond,31.4*shocksPerSecond);
       near('CoA shock trigger rate',coa.SkillTriggerRate,shocksPerSecond/Math.ceil(cometCost/31.4-1e-9));
       console.log(name+': upstream CoA Shock regression passed: '+JSON.stringify({shocksPerSecond,energy:coa.EnergyPerSecond,rate:coa.SkillTriggerRate}));
+      // Native TestTriggers_spec.lua: independently simulate each hit, including
+      // no buildup during Freeze and stacked +500% threshold penalties for 14s.
+      // The engine uses batched hit intervals; this reference uses individual hits.
+      const frostCoaXml=coaXml.replace('<Gem nameSpec="Spark"','<Gem nameSpec="Frostbolt"');
+      const freezeFixture=mod=>frostCoaXml.replace('</ConfigSet>','<Input name="enemyLevel" number="1"/><CustomModifierBlock enabled="true">'+mod+'</CustomModifierBlock></ConfigSet>');
+      const readSource=()=>page.locator('#calc-skill-info [data-source-metric]').evaluateAll(nodes=>Object.fromEntries(nodes.map(n=>[n.dataset.sourceMetric,Number(n.dataset.rawValue)])));
+      function freezeInputs(source){
+        const rate=source.HitSpeed*source.DpsMultiplier*source.HitChance/100;
+        const buildup=source.FreezeBuildupAvg,duration=4*source.FreezeDurationMod;
+        assert([rate,buildup,duration].every(n=>Number.isFinite(n)&&n>0),name+': invalid Frostbolt source '+JSON.stringify(source));
+        assert.equal(source.ShockChance||0,0,name+': reference requires a pure cold source');
+        assert.equal(source.IgniteChancePerHit||0,0,name+': reference requires no Ignite');
+        return {rate,buildup,duration};
+      }
+      const freeze=await loadRegression(freezeFixture('300% increased Freeze Buildup'));
+      const cold=freezeInputs(await readSource());
+      const freezes=[0],penalties=[14];let total=0,frozenUntil=cold.duration,hit=0;
+      while(freezes.length<65){
+        assert(++hit<=1000000,name+': freeze reference exceeded simulation limit');
+        const time=hit/cold.rate;
+        if(time<frozenUntil-1e-9)continue;
+        const active=penalties.filter(expiry=>expiry>time+1e-9).length;
+        total+=cold.buildup/(1+5*active);
+        if(total>=100-1e-9){
+          total=0;frozenUntil=time+cold.duration;freezes.push(hit);penalties.push(time+14);
+        }
+      }
+      const freezeRate=32*cold.rate/(freezes[64]-freezes[32]);
+      assert(1/freezeRate<14,name+': repeated freeze fixture must stack threshold penalties');
+      near('stacked Freeze energy',freeze.EnergyPerSecond,314*freezeRate);
+      near('stacked Freeze maximum energy',freeze.MaxEnergy,cometCost);
+      near('stacked Freeze trigger rate',freeze.SkillTriggerRate,freezeRate/Math.ceil(cometCost/314-1e-9));
+      console.log(name+': upstream stacked Freeze regression passed: '+JSON.stringify({hitRate:cold.rate,buildup:cold.buildup,freezeDuration:cold.duration,freezeRate,energy:freeze.EnergyPerSecond,triggerRate:freeze.SkillTriggerRate}));
+      // A sufficiently long Freeze outlasts the threshold penalty.
+      const longFreeze=await loadRegression(freezeFixture('300% increased Freeze Duration'));
+      const longCold=freezeInputs(await readSource());
+      assert(longCold.duration>=14,name+': long Freeze must outlast penalty');
+      const cycleHits=Math.ceil(longCold.duration*longCold.rate-1e-9)+Math.ceil(100/longCold.buildup-1e-9)-1;
+      near('long Freeze energy',longFreeze.EnergyPerSecond,314*longCold.rate/cycleHits);
+      console.log(name+': upstream long Freeze regression passed: '+JSON.stringify({duration:longCold.duration,cycleHits,energy:longFreeze.EnergyPerSecond}));
       // No trigger source: report native self-cast warning, not false proc DPS.
       const noSourceXml=fixtureXml.replace(/<Skill enabled="true"[\s\S]*?<\/Skill>/,group(gem('Cast on Critical')+gem('Comet'),2));
       await loadRegression(noSourceXml);

@@ -247,7 +247,7 @@ function renderRawOutput(){
     }
   }
   if(rawOutput.triggerSource){
-    const labels={HitSpeed:'적중 속도',DpsMultiplier:'DPS 배율',HitChance:'명중 확률 (%)',ShockChance:'감전 확률 (%)',FreezeBuildupAvg:'평균 동결 축적',FreezeDurationMod:'동결 지속시간 배율',CritChance:'치명타 확률 (%)'};
+    const labels={HitSpeed:'적중 속도',DpsMultiplier:'DPS 배율',HitChance:'명중 확률 (%)',ShockChance:'감전 확률 (%)',IgniteChancePerHit:'명중당 점화 확률 (%)',FreezeBuildupAvg:'평균 동결 축적',FreezeDurationMod:'동결 지속시간 배율',CritChance:'치명타 확률 (%)'};
     const source=el('div',undefined,'calc-trigger-source');
     source.append(el('strong','발동 원인 스킬의 원본 계산값 (MAIN)'));
     for(const [key,value] of Object.entries(rawOutput.triggerSource)){
