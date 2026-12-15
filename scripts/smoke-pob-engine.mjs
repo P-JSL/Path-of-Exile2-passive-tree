@@ -733,6 +733,81 @@ try{
         assert(shifted.FireMaximumHitTaken>base.FireMaximumHitTaken,'full incoming damage shift did not improve maximum hit');
         return {before:base.FireMaximumHitTaken,after:shifted.FireMaximumHitTaken,lightning:shifted.LightningMaximumHitTaken};
       });
+      // Local attack speed scales the weapon base rate, not the spell rate.
+      await auditCase('exact local attack speed',async()=>{
+        near('local attack speed ratio',bowLocal.Speed,bowBase.Speed*1.2);
+        near('local attack speed not cast speed',spellWithLocalBow.Speed,spellWithBow.Speed);
+        return {attack:[bowBase.Speed,bowLocal.Speed],cast:[spellWithBow.Speed,spellWithLocalBow.Speed]};
+      });
+      // act_int.lua: Elemental Weakness L21 applies -60 elemental resistance
+      // without the low-level curse target cap. CalcPerform.lua scales curses
+      // by CurseEffect and by the enemy's CurseEffectOnSelf MORE modifier.
+      await auditCase('curse magnitude, boss reduction and conditional removal',async()=>{
+        const results=[];
+        for(const [type,bossScale,takenScale] of [['None',1,1],['Boss',.5,1],['Pinnacle',.5,1],['Uber',.5,.3]]){
+          const inputs=enemyRes+enemyType(type);
+          const baseline=await scaledSpell('',inputs);
+          const curseXml=(mods,enabled)=>spellFixture(mods,inputs).replace('</SkillSet>',group(gem('Elemental Weakness',21),1).replace('enabled="true"','enabled="'+enabled+'"')+'</SkillSet>');
+          const active=await loadRegression(curseXml('',true));
+          const scaled=await loadRegression(curseXml('50% increased Effect of your Curses',true));
+          const disabled=await loadRegression(curseXml('50% increased Effect of your Curses',false));
+          near(type+' baseline resistance',baseline.FireEffMult,.6*takenScale);
+          near(type+' curse magnitude',active.FireEffMult,(1-(40-60*bossScale)/100)*takenScale);
+          near(type+' scaled curse magnitude',scaled.FireEffMult,(1-(40-90*bossScale)/100)*takenScale);
+          near(type+' disabled curse',disabled.FireEffMult,baseline.FireEffMult);
+          near(type+' curse does not change base damage',active.FireStoredHitMin,disabled.FireStoredHitMin);
+          results.push({type,base:baseline.FireEffMult,curse:active.FireEffMult,scaled:scaled.FireEffMult,disabled:disabled.FireEffMult});
+        }
+        return results;
+      });
+      // CalcSetup.lua uses separate weapon slot contexts. Equal Fireball
+      // groups isolate the equipped wand modifier from every other variable.
+      await auditCase('weapon set global modifier isolation and round trip',async()=>{
+        const plain='Rarity: RARE\nWeapon Set Control\nAttuned Wand\nImplicits: 0';
+        const bonus=plain+'\n100% increased Spell Damage';
+        const xml=itemXml([[1,plain],[2,bonus]],[['Weapon 1',1],['Weapon 1 Swap',2]])
+          .replace(/<Skill enabled="true"[\s\S]*?<\/Skill>/,
+            group(gem('Fireball',10),1).replace('<Skill ','<Skill set1="true" set2="false" ')+
+            group(gem('Fireball',10),1).replace('<Skill ','<Skill set1="false" set2="true" '));
+        const first=await loadRegression(xml);
+        const second=await loadRegression(xml.replace('mainSocketGroup="1"','mainSocketGroup="2"'));
+        near('weapon set 2 spell damage',second.FireStoredHitMin,first.FireStoredHitMin+first.FireSummedMinBase);
+        near('weapon set base damage unchanged',second.FireSummedMinBase,first.FireSummedMinBase);
+        const saved=await page.locator('#xml').inputValue();
+        const reopened=await loadRegression(saved);
+        near('weapon set XML persisted',reopened.FireStoredHitMin,second.FireStoredHitMin);
+        const restored=await loadRegression(xml);
+        near('weapon set 1 restored',restored.FireStoredHitMin,first.FireStoredHitMin);
+        return {first:first.FireStoredHitMin,second:second.FireStoredHitMin,restored:restored.FireStoredHitMin};
+      });
+      // At 50% bypass, an oversized ES pool cannot all be consumed before
+      // life runs out. The previous 300 ES fixture did not reach this branch.
+      await auditCase('oversized ES with partial bypass',async()=>{
+        const stats=await defensiveFixture('+3000 to Energy Shield\n50% of Damage taken bypasses Energy Shield');
+        const life=stats.FireMoMHitPool;
+        assert(stats.EnergyShieldRecoveryCap>2*life,'fixture must have surplus ES even against chaos');
+        near('fire bypass',stats.FireEnergyShieldBypass,50);
+        near('chaos bypass',stats.ChaosEnergyShieldBypass,50);
+        near('fire pool limited by life',stats.FireTotalHitPool,2*life);
+        near('chaos pool limited by life',stats.ChaosTotalHitPool,2*stats.ChaosMoMHitPool);
+        return {life,es:stats.EnergyShieldRecoveryCap,fire:stats.FireTotalHitPool,chaos:stats.ChaosTotalHitPool};
+      });
+      // For identical life pools with no armour, the exact mixed-hit
+      // reference is the weighted sum of the two independently measured
+      // mitigation coefficients. Upstream uses an approximate inverse solver;
+      // the bounded 10% tolerance follows TestDefence_spec.lua mixed hit tests.
+      await auditCase('50% fire damage taken as lightning',async()=>{
+        const mods='+100 to maximum Life\n+60% to Lightning Resistance';
+        const base=await defensiveFixture(mods);
+        const mixed=await defensiveFixture(mods+'\n50% of Fire Damage taken as Lightning');
+        near('common life pool',base.FireTotalHitPool,base.LightningTotalHitPool);
+        near('no fire armour',base.FireEffectiveAppliedArmour,0);
+        near('no lightning armour',base.LightningEffectiveAppliedArmour,0);
+        const expected=1/(.5/base.FireMaximumHitTaken+.5/base.LightningMaximumHitTaken);
+        assert(Math.abs(mixed.FireMaximumHitTaken-expected)<=expected*.10,'mixed max hit expected within 10% of '+expected+' got '+mixed.FireMaximumHitTaken);
+        assert(mixed.FireMaximumHitTaken>base.FireMaximumHitTaken&&mixed.FireMaximumHitTaken<base.LightningMaximumHitTaken,'mixed hit outside endpoint bounds');
+        return {fire:base.FireMaximumHitTaken,lightning:base.LightningMaximumHitTaken,expected,actual:mixed.FireMaximumHitTaken};
+      });
       console.log(name+': comprehensive formula audit '+JSON.stringify({failed:matrixFailures.length,errors:matrixFailures.map(e=>e.message)}));
       // Real 1.0 passive ID from the repository tree: Electric Amplification.
       await loadRegression(fixtureXml);
