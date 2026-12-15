@@ -55,6 +55,13 @@ patch('Modules/CalcTriggers', [
   ['events += chance * (keepExcessEnergy and eventsToMax or m_ceil(eventsToMax - 1e-9))','events = events + (chance * (keepExcessEnergy and eventsToMax or m_ceil(eventsToMax - 1e-9)))'],
   ['averageCost += chance * (maxEnergy - refund)','averageCost = averageCost + (chance * (maxEnergy - refund))'],
 ]);
+// Lua 5.2 string.format("%d", math.huge) raises a runtime error.
+// Both shared and damage-specific 100% MoM use infinity as a display sentinel.
+// Preserve native arithmetic and finite formatting; only format this sentinel safely.
+patch('Modules/CalcDefence', [], [
+  [2949, 's_format("= %d", poolProtected),', 'poolProtected == m_huge and "= ∞" or s_format("= %d", poolProtected),'],
+  [2996, 's_format("= %d", poolProtected),', 'poolProtected == m_huge and "= ∞" or s_format("= %d", poolProtected),'],
+]);
 patch('Modules/CalcSetup', [['limit.count += count','limit.count = limit.count + count']]);
 patch('Classes/ItemsTab', [
   ['rows += 1','rows = rows + 1'],
