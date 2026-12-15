@@ -163,6 +163,14 @@ try{
       assert.equal(calcsAudit.total,calcsAudit.targets+calcsAudit.neutral);
       assert.equal(await page.locator('#calc-detail-entries pre').count(),0,name+': audit forced eager breakdown rendering');
       console.log(name+': CALCS localization audit '+JSON.stringify(calcsAudit));
+      // Emit the complete missing inventory once, not just coverage counts.
+      // Both browser audits retain identical checks; avoid duplicate log volume.
+      if(name==='Chromium')for(const scope of ['main','calcs']){
+        const missing=await page.locator('#calc-audit-'+scope+'-missing').textContent();
+        console.log('[Localization missing '+scope.toUpperCase()+']\n'+missing);
+      }
+      assert(mainAudit.coverage>38.10082063305979,name+': MAIN localization did not improve from #167');
+      assert(calcsAudit.coverage>46.11528822055138,name+': CALCS localization did not improve from #167');
       // Native details toggle is asynchronous. Wait for the actual lazy-rendered
       // breakdown rather than counting DOM nodes immediately after clicking.
       // Life is a concrete original PoB CALCS breakdown with a slots table.
