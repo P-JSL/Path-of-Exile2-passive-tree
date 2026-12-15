@@ -17,7 +17,91 @@ git -C "$TMP/vendor/PathOfBuilding-PoE2" checkout --detach FETCH_HEAD
 test "$(git -C "$TMP/vendor/PathOfBuilding-PoE2" rev-parse HEAD)" = "$POB_PIN"
 cd "$TMP"
 node packages/lua-wasm/scripts/download-lua.mjs
-node packages/lua-wasm/scripts/build.mjs
+# PoB 0.26 uses LuaJIT 2.1 syntax extensions that the browser's Lua 5.2 VM
+# cannot parse. Apply exact, pinned source adaptations before bundling.
+# Preserve whole RHS precedence, nil-only navigation and loop control.
+node --input-type=module - <<'JS'
+import {readFileSync,writeFileSync} from 'node:fs';
+const root='vendor/PathOfBuilding-PoE2/src/';
+function patch(file, pairs, lineEdits=[]) {
+  const path=root+file+'.lua';
+  let s=readFileSync(path,'utf8');
+  // Pinned line edits first: labels are at the end of their own loop scopes.
+  const lines=s.split('\n');
+  for(const [n,old,next] of lineEdits) {
+    if(lines[n-1]?.trim()!==old)throw Error(path+': unexpected source at line '+n);
+    const indent=lines[n-1].match(/^\s*/)[0];
+    lines[n-1]=indent+next;
+  }
+  s=lines.join('\n');
+  for(const [old,next] of pairs) {
+    if(s.split(old).length!==2)throw Error(path+': expected exactly one occurrence of '+old);
+    s=s.replace(old,()=>next);
+  }
+  writeFileSync(path,s);
+  console.log('[Lua 5.2 compatibility] '+file+': '+(pairs.length+lineEdits.length)+' verified edits');
+}
+patch('Modules/Main', [['count += 1','count = count + 1']]);
+patch('Classes/Tooltip', [
+  ['depth += 1','depth = depth + 1'],
+  ['depth -= 1','depth = depth - 1'],
+  ['closeBrace += 1','closeBrace = closeBrace + 1'],
+  ['do line += 1 end','do line = line + 1 end'],
+  ['do lastLine += 1 end','do lastLine = lastLine + 1 end'],
+  ['\n\t\tline += 1','\n\t\tline = line + 1'],
+]);
+patch('Modules/ItemTools', [['implicitIndex += 1','implicitIndex = implicitIndex + 1']]);
+patch('Modules/CalcTriggers', [
+  ['events += chance * (keepExcessEnergy and eventsToMax or m_ceil(eventsToMax - 1e-9))','events = events + (chance * (keepExcessEnergy and eventsToMax or m_ceil(eventsToMax - 1e-9)))'],
+  ['averageCost += chance * (maxEnergy - refund)','averageCost = averageCost + (chance * (maxEnergy - refund))'],
+]);
+patch('Modules/CalcSetup', [['limit.count += count','limit.count = limit.count + count']]);
+patch('Classes/ItemsTab', [
+  ['rows += 1','rows = rows + 1'],
+  ['y += self.controls.displayItemBaseVariant:IsShown() and 24 or 0','y = y + (self.controls.displayItemBaseVariant:IsShown() and 24 or 0)'],
+  ['y += self.controls.displayItemVersion:IsShown() and 24 or 0','y = y + (self.controls.displayItemVersion:IsShown() and 24 or 0)'],
+]);
+patch('Classes/CompareBuySimilar', [
+  ['url ..= "/" .. encodedLeague','url = url .. ("/" .. encodedLeague)'],
+  ['url ..= "/" .. tradeHelpers.B64GzipEncode(queryJson)','url = url .. ("/" .. tradeHelpers.B64GzipEncode(queryJson))'],
+]);
+// Evaluate receiver once and return nil only for a nil receiver (not false).
+const safe=(receiver,suffix)=>'(function(__pob_v) if __pob_v ~= nil then return __pob_v'+suffix+' end end)('+receiver+')';
+patch('Classes/PassiveTreeView', [
+  ['connectorHandleQueue.n += 1','connectorHandleQueue.n = connectorHandleQueue.n + 1'],
+  ['hoverNode?.name',safe('hoverNode','.name')],
+  ['build.spec.nodes[nodeId]?.alloc',safe('build.spec.nodes[nodeId]','.alloc')],
+]);
+patch('Classes/GemTooltip', [
+  ['displayInstance.gemData?.gemType',safe('displayInstance.gemData','.gemType')],
+]);
+patch('Classes/Item', [
+  ['disabledRuneLines[strippedModLine] -= 1','disabledRuneLines[strippedModLine] = disabledRuneLines[strippedModLine] - 1'],
+  ['score += implicitKeys[implicitMatchKey(line)] and 1 or -1','score = score + (implicitKeys[implicitMatchKey(line)] and 1 or -1)'],
+  ['score += 1','score = score + 1'],
+  ['score -= 1','score = score - 1'],
+  ['score += value == (base.req[attribute] or 0) and 1 or -1','score = score + (value == (base.req[attribute] or 0) and 1 or -1)'],
+  ['score += m_abs((weaponData[stat] or 0) - value) < 0.01 and 1 or -1','score = score + (m_abs((weaponData[stat] or 0) - value) < 0.01 and 1 or -1)'],
+  ['self.baseTypeIds?.[index]',safe('self.baseTypeIds','[index]')],
+  ['data.itemBases[baseTypeId]?.name',safe('data.itemBases[baseTypeId]','.name')],
+], [
+  [770,'continue','goto __pob_affix_continue'],
+  [788,'end','::__pob_affix_continue:: end'],
+  [1728,'continue','goto __pob_magnitude_continue'],
+  [1740,'continue','goto __pob_mod_continue'],
+  [1790,'end','::__pob_mod_continue:: end'],
+  [1792,'end','::__pob_magnitude_continue:: end'],
+]);
+patch('Modules/BuildExportPoE2', [
+  ['if not activeGem then continue end','if not activeGem then goto __pob_group_continue end'],
+  ['activeGem.gemData?.gameId',safe('activeGem.gemData','.gameId')],
+  ['gem.gemData?.grantedEffect.support',safe('gem.gemData','.grantedEffect.support')],
+  ['gem.gemData?.gameId',safe('gem.gemData','.gameId')],
+  ['loadout?.specId',safe('loadout','.specId')],
+  ['loadout?.skillSetId',safe('loadout','.skillSetId')],
+  ['loadout?.itemSetId',safe('loadout','.itemSetId')],
+], [[176,'end','::__pob_group_continue:: end']]);
+JS
 node --input-type=module - <<'JS'
 import {readFileSync,writeFileSync} from 'node:fs';
 const path='packages/pob-data/bundle-lua.mjs';
@@ -27,6 +111,29 @@ if(!text.includes(old))throw Error('Unexpected upstream tree bundle');
 writeFileSync(path,text.replace(old,'["0_1", "0_2", "0_3", "0_4", "0_5", "1_0"]'));
 JS
 node packages/pob-data/bundle-lua.mjs
+# Compile every bundled game Lua source with the exact native counterpart
+# of the WASM VM. Report all syntax failures before browser tests; do not
+# execute game modules or compile unused runtime-specific SHA variants.
+make -C packages/lua-wasm/lua-5.2.4 generic CC=cc
+node --input-type=module - <<'JS'
+import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+const {files}=JSON.parse(readFileSync('packages/web/public/data/pob-lua.json','utf8'));
+const luac='./packages/lua-wasm/lua-5.2.4/src/luac';
+const paths=Object.keys(files).filter(p=>p.startsWith('src/')&&p.endsWith('.lua'));
+if(!paths.includes('src/Modules/Main.lua')||!paths.includes('src/TreeData/1_0/tree.lua'))throw Error('Missing required PoB 1.0 sources');
+let failures=0;
+for(const path of paths) {
+  const check=spawnSync(luac,['-p','vendor/PathOfBuilding-PoE2/'+path],{encoding:'utf8'});
+  if(check.error||check.status!==0){
+    failures++;
+    console.error('[Lua syntax] '+path+': '+(check.error?.message||check.stderr||'exit '+check.status));
+  }
+}
+console.log('[Lua syntax] '+(paths.length-failures)+'/'+paths.length+' game source files passed');
+if(failures)throw Error(failures+' Lua 5.2 syntax failures');
+JS
+node packages/lua-wasm/scripts/build.mjs
 OUT="$ROOT/pob-engine/$PIN-$POB_PIN"
 mkdir -p "$OUT/wasm" "$OUT/data"
 cp packages/lua-wasm/dist/lua.{mjs,wasm} "$OUT/wasm/"
