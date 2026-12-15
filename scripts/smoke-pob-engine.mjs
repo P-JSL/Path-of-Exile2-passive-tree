@@ -169,8 +169,8 @@ try{
         const missing=await page.locator('#calc-audit-'+scope+'-missing').textContent();
         console.log('[Localization missing '+scope.toUpperCase()+']\n'+missing);
       }
-      assert(mainAudit.coverage>38.10082063305979,name+': MAIN localization did not improve from #167');
-      assert(calcsAudit.coverage>46.11528822055138,name+': CALCS localization did not improve from #167');
+      assert.equal(mainAudit.coverage,100,name+': MAIN fixture localization regression');
+      assert.equal(calcsAudit.coverage,100,name+': CALCS fixture localization regression');
       // Native details toggle is asynchronous. Wait for the actual lazy-rendered
       // breakdown rather than counting DOM nodes immediately after clicking.
       // Life is a concrete original PoB CALCS breakdown with a slots table.
@@ -430,13 +430,90 @@ try{
       near('combined retained fire minimum',combinedOn.FireSummedMinBase,combinedOff.FireSummedMinBase);
       near('combined retained cold minimum',combinedOn.ColdSummedMinBase,combinedOff.ColdSummedMinBase);
       near('combined retained physical minimum',combinedOn.PhysicalSummedMinBase,combinedOff.PhysicalSummedMinBase);
-      // Native conversion and gain can use different source stages. Do not
-      // assume converted cold participates in the elemental gain a second time.
-      assert(combinedOn.LightningSummedMinBase>combinedOff.LightningSummedMinBase,name+': combined conditional gain did not increase lightning damage');
+      // CalcOffence.lua calcGainedDamage: source is unconverted base plus
+      // converted-in damage, before damage multipliers and before other gains.
+      for(const end of ['Min','Max']){
+        const key=type=>type+'Summed'+end+'Base';
+        const eligible=['Fire','Cold','Lightning'].reduce((sum,type)=>sum+combinedOff[key(type)],0);
+        near('combined elemental gain '+end,combinedOn[key('Lightning')],combinedOff[key('Lightning')]+.06*eligible);
+      }
       const combinedRestored=await toggleKill(false);
       for(const key of ['PhysicalSummedMinBase','ColdSummedMinBase','FireSummedMinBase','LightningSummedMinBase'])near('combined restored '+key,combinedRestored[key],combinedOff[key]);
       near('combined restored gain rate',await gainRate('Fire','Lightning'),combinedOffRate);
       console.log(name+': combined conversion and conditional gain OFF/ON/OFF '+JSON.stringify({off:combinedOff.LightningSummedMinBase,on:combinedOn.LightningSummedMinBase,restored:combinedRestored.LightningSummedMinBase,cold:combinedOn.ColdSummedMinBase}));
+      // Pinned native CalcOffence.lua / CalcTools.lua / Item.lua regression matrix.
+      // Synthetic modifiers deliberately isolate each arithmetic rule, not legal rolls.
+      const spellFixture=(mods='',inputs='')=>itemXml([],[], '<Config activeConfigSet="1"><ConfigSet id="1">'+inputs+'<CustomModifierBlock enabled="true">'+mods+'</CustomModifierBlock></ConfigSet></Config>');
+      const scaledSpell=async(mods='',inputs='')=>loadRegression(spellFixture('Adds 34 to 34 Fire Damage to Spells'+(mods?'\n'+mods:''),inputs));
+      const spellBase=await scaledSpell();
+      near('fixed spell minimum before scaling',spellBase.FireSummedMinBase,100);
+      // Fireball fixture has no variable damage multipliers. A 100-point base
+      // makes the existing integer-percent INC bucket directly observable.
+      const baseHit=spellBase.FireStoredHitMin;
+      assert(Number.isFinite(baseHit)&&baseHit>0,name+': missing spell hit baseline');
+      const addSpell=await scaledSpell('50% increased Fire Damage\n30% increased Spell Damage\n10% reduced Damage');
+      near('global additive INC minus RED',addSpell.FireStoredHitMin,baseHit+70);
+      const multSpell=await scaledSpell('50% increased Fire Damage\n30% increased Spell Damage\n10% reduced Damage\n20% more Fire Damage\n40% more Spell Damage\n10% less Damage');
+      near('independent MORE/LESS with final rounding',multSpell.FireStoredHitMin,Math.round((baseHit+70)*1.2*1.4*.9));
+      near('scaling does not change summed base',multSpell.FireSummedMinBase,100);
+      const attackOnly=await scaledSpell('100% increased Attack Damage\n100% increased Damage with Bows\n100% increased Melee Damage');
+      near('attack, bow and melee excluded from spell',attackOnly.FireStoredHitMin,baseHit);
+      const projectileSpell=await scaledSpell('100% increased Projectile Damage');
+      near('projectile applies to Fireball spell',projectileSpell.FireStoredHitMin,baseHit+100);
+      // 120% requested conversion is normalized and each final destination
+      // is rounded to 33% (native TestOffence_spec.lua), leaving 1%.
+      const normalizedWand=wand.replace('Adds 2 to 2','Adds 100 to 100');
+      const normalized=await loadRegression(itemXml([[1,normalizedWand]],[['Weapon 1',1]],customMods('40% of Physical Damage Converted to Lightning Damage\n40% of Physical Damage Converted to Cold Damage\n40% of Physical Damage Converted to Fire Damage')));
+      near('normalized physical remainder',normalized.PhysicalSummedMinBase,1);
+      near('normalized cold destination',normalized.ColdSummedMinBase,33);
+      near('normalized lightning destination',normalized.LightningSummedMinBase,33);
+      near('normalized fire destination',normalized.FireSummedMinBase,normalized.FireMinBase+33);
+      const convertedSourceScale=await loadRegression(itemXml([[1,wand]],[['Weapon 1',1]],customMods('25% of Physical Damage Converted to Cold Damage\n1000% increased Physical Damage')));
+      near('converted destination excludes old type scaling',convertedSourceScale.ColdStoredHitMin,converted.ColdStoredHitMin);
+      // Local weapon mods are consumed by Item.lua before the skill is built.
+      // Crude Bow base 6-9 physical, 1.2 APS, 5% base crit; Lightning Arrow L1 80%.
+      const bow='Rarity: RARE\nScope Test\nCrude Bow\nQuality: +0%\nImplicits: 0';
+      const localBow=bow+'\n100% increased Physical Damage\n20% increased Attack Speed\n100% increased Critical Hit Chance';
+      const bowSkill=xml=>xml.replace(/<Gem nameSpec="Fireball" level="10"/,'<Gem nameSpec="Lightning Arrow" level="1"');
+      const bowBuild=(raw,mods='')=>itemXml([[1,raw]],[['Weapon 1',1]],mods?customMods(mods):'');
+      const bowBase=await loadRegression(bowSkill(bowBuild(bow)));
+      const bowLocal=await loadRegression(bowSkill(bowBuild(localBow)));
+      const attackStat=(stats,key)=>stats['MainHand.'+key]??stats[key];
+      near('bow original physical base',attackStat(bowBase,'PhysicalMinBase'),6*.8);
+      near('local bow physical base',attackStat(bowLocal,'PhysicalMinBase'),12*.8);
+      const bowGlobal=await loadRegression(bowSkill(bowBuild(bow,'100% increased Physical Damage')));
+      near('global physical modifier is not weapon base',attackStat(bowGlobal,'PhysicalMinBase'),attackStat(bowBase,'PhysicalMinBase'));
+      near('local bow crit chance',attackStat(bowLocal,'PreEffectiveCritChance'),2*attackStat(bowBase,'PreEffectiveCritChance'));
+      assert(bowLocal.Speed>bowBase.Speed,name+': local bow attack speed not applied');
+      const spellWithBow=await loadRegression(bowBuild(bow));
+      const spellWithLocalBow=await loadRegression(bowBuild(localBow));
+      for(const key of ['FireStoredHitMin','CritChance','Speed'])near('local weapon excluded from spell '+key,spellWithLocalBow[key],spellWithBow[key]);
+      const spellBowAttack=await loadRegression(bowBuild(bow,'100% increased Damage with Bows'));
+      near('with bows excludes spell',spellBowAttack.FireStoredHitMin,spellWithBow.FireStoredHitMin);
+      const spellBowEquipped=await loadRegression(bowBuild(bow,'100% increased Damage while wielding a Bow'));
+      near('while wielding bow includes spell',spellBowEquipped.FireStoredHitMin,spellWithBow.FireStoredHitMin+spellWithBow.FireSummedMinBase);
+      // Crit and enemy resistance: compare pre-mitigation and effective outputs.
+      const crit=await scaledSpell('100% increased Critical Hit Chance\n+50% to Critical Damage Bonus');
+      near('global crit chance',crit.PreEffectiveCritChance,Math.min(100,2*spellBase.PreEffectiveCritChance));
+      near('critical damage bonus',crit.CritMultiplier,spellBase.CritMultiplier+.5);
+      near('critical expectation',crit.CritEffect,1+(crit.CritChance/100)*(crit.CritMultiplier-1));
+      const enemyRes='<Input name="enemyFireResist" number="40"/>';
+      const resisted=await scaledSpell('',enemyRes);
+      const penetrated=await scaledSpell('Penetrates 10% Fire Resistance',enemyRes);
+      near('40% enemy fire resistance multiplier',resisted.FireEffMult,.6);
+      near('10% fire penetration multiplier',penetrated.FireEffMult,.7);
+      near('penetration does not change pre-mitigation damage',penetrated.FireStoredHitMin,resisted.FireStoredHitMin);
+      const exposed=await scaledSpell('100% chance to inflict Fire Exposure on Hit\nPenetrates 10% Fire Resistance',enemyRes+'<Input name="conditionEnemyFireExposure" boolean="true"/>');
+      near('exposure and penetration multiplier',exposed.FireEffMult,.9);
+      // EHP is not one universal life/(1-resist) equation. Compare the same
+      // native defensive configuration before/after changing only resistance.
+      const defenceBase=await loadRegression(spellFixture('+100 to maximum Life'));
+      const defenceRes=await loadRegression(spellFixture('+100 to maximum Life\n+25% to Fire Resistance'));
+      assert(defenceRes.FireMaximumHitTaken>defenceBase.FireMaximumHitTaken,name+': fire max hit did not improve');
+      near('fire resistance does not alter physical max hit',defenceRes.PhysicalMaximumHitTaken,defenceBase.PhysicalMaximumHitTaken);
+      near('fire resistance does not alter life',defenceRes.Life,defenceBase.Life);
+      assert(Number.isFinite(defenceRes.TotalEHP)&&defenceRes.TotalEHP>=defenceBase.TotalEHP,name+': EHP regression');
+      console.log(name+': formula matrix passed '+JSON.stringify({baseHit,add: addSpell.FireStoredHitMin,mult:multSpell.FireStoredHitMin,bowBase:attackStat(bowBase,'PhysicalMinBase'),bowLocal:attackStat(bowLocal,'PhysicalMinBase'),crit:crit.CritChance,fireEff:[resisted.FireEffMult,penetrated.FireEffMult,exposed.FireEffMult],maxHit:[defenceBase.FireMaximumHitTaken,defenceRes.FireMaximumHitTaken],ehp:[defenceBase.TotalEHP,defenceRes.TotalEHP]}));
       // Real 1.0 passive ID from the repository tree: Electric Amplification.
       await loadRegression(fixtureXml);
       const beforePassiveGain=await gainRate('Fire','Lightning');
