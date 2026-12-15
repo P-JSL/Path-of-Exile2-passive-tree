@@ -79,6 +79,8 @@ patch('Classes/PassiveTreeView', [
   ['connectorHandleQueue.n += 1','connectorHandleQueue.n = connectorHandleQueue.n + 1'],
   ['hoverNode?.name',safe('hoverNode','.name')],
   ['build.spec.nodes[nodeId]?.alloc',safe('build.spec.nodes[nodeId]','.alloc')],
+  // Historic jewel atlas entries may not exist in the headless browser bundle.
+  ["\t\t\tself:DrawImageRotated(circle1.handle, scrX, scrY, outerSize * 2, outerSize * 2, -0.7, circle1)\n\t\t\tself:DrawImageRotated(circle2.handle, scrX, scrY, outerSize * 2, outerSize * 2, 0.7, circle2)","\t\t\t-- The browser bundles calculation data, not all desktop texture assets.\n\t\t\t-- Fall back to the existing generic rings if either atlas entry is absent.\n\t\t\tif circle1 and circle1.handle and circle2 and circle2.handle then\n\t\t\t\tself:DrawImageRotated(circle1.handle, scrX, scrY, outerSize * 2, outerSize * 2, -0.7, circle1)\n\t\t\t\tself:DrawImageRotated(circle2.handle, scrX, scrY, outerSize * 2, outerSize * 2, 0.7, circle2)\n\t\t\telse\n\t\t\t\tself:DrawImageRotated(self.jewelShadedOuterRing, scrX, scrY, outerSize * 2, outerSize * 2, -0.7)\n\t\t\t\tself:DrawImageRotated(self.jewelShadedOuterRingFlipped, scrX, scrY, outerSize * 2, outerSize * 2, 0.7)\n\t\t\tend"],
 ]);
 patch('Classes/GemTooltip', [
   ['displayInstance.gemData?.gemType',safe('displayInstance.gemData','.gemType')],

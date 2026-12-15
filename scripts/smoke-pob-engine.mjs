@@ -538,6 +538,7 @@ try{
       },{xml,raw});
       const voranaXml=await historicXml(radiusXml,heroicRaw('Vorana'));
       await loadRegression(voranaXml);
+      console.log(name+': historic jewel OnFrame completed without optional conquest textures');
       const conquered=async()=>page.locator('#calc-skill-info [data-conquered-node-id]').evaluateAll(nodes=>nodes.map(n=>JSON.parse(n.dataset.conqueredKeystone)));
       const vorana=await conquered();
       assert(vorana.length>0,name+': no keystones in historic jewel radius');
