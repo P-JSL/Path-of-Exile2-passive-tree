@@ -870,7 +870,7 @@ function renderLive(){
   const all=comparisonRows(active?liveResult.before:undefined,valid?liveResult.after:undefined);
   all.sort((a,b)=>(metricOrder.indexOf(a.key)<0?999:metricOrder.indexOf(a.key))-(metricOrder.indexOf(b.key)<0?999:metricOrder.indexOf(b.key)));
   const showAll=$('pob-live-expand').checked;
-  let rows=all.filter(r=>r.before!==0||r.after!==0);
+  let rows=showAll?all:all.filter(r=>r.before!==0||r.after!==0);
   if(!showAll){
     const dps=['FullDPS','CombinedDPS','TotalDPS'].find(k=>rows.some(r=>r.key===k&&(r.before>0||r.after>0)));
     rows=rows.filter(r=>r.key===dps||primaryMetrics.includes(r.key)&&!['FullDPS','CombinedDPS','TotalDPS'].includes(r.key));

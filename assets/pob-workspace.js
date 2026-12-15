@@ -7,8 +7,8 @@ const savedKey='exile-tree-pob2-source-v1';
 const child=(node,name)=>Array.from(node?.children||[]).find(el=>el.tagName===name);
 const children=(node,name)=>Array.from(node?.children||[]).filter(el=>el.tagName===name);
 let worker=null, pending=null, requestId=0, ready=false, busy=false, dirty=false;
-let doc=null, engineXml='', dictionary={}, lastLog='';
-const responseTypes={init:'init',loadBuild:'loadBuild',getStats:'stats',getSkills:'skills',getDefence:'defence',getConfigOptions:'configOptions',switchMainSkill:'switchMainSkill',setConfig:'setConfig',exportBuild:'exportBuild',allocNode:'allocNode',deallocNode:'deallocNode'};
+let doc=null, engineXml='', dictionary={}, lastLog='', rawOutput=null, calculationDetails=null;
+const responseTypes={init:'init',loadBuild:'loadBuild',getStats:'stats',getSkills:'skills',getDefence:'defence',getRawOutputs:'rawOutputs',getCalculationDetails:'calculationDetails',getConfigOptions:'configOptions',switchMainSkill:'switchMainSkill',setConfig:'setConfig',exportBuild:'exportBuild',allocNode:'allocNode',deallocNode:'deallocNode'};
 const status=(message,error=false)=>{$('status').textContent=message;$('status').dataset.error=String(error);};
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const labelFor=(caption,control)=>{const l=el('label',caption);l.append(control);return l;};
@@ -61,6 +61,7 @@ function setDirty(value){
   $('copy').disabled=busy||dirty;
   $('main-skill').disabled=busy||dirty;
   $('config').inert=busy||dirty;
+  $('calc-detail-load').disabled=busy||dirty;
   for(const id of ['node-id','node-add','node-remove'])$(id).disabled=busy||dirty;
   if(value)status('편집한 내용이 아직 계산되지 않았습니다. 변경 적용 및 재계산을 누르세요.');
 }
@@ -69,7 +70,7 @@ function setBusy(value){
   for(const id of ['load','saved','recalc','xml-apply','source','spec','item-set','skill-set','level','xml'])$(id).disabled=value;
   for(const id of ['items','gems'])$(id).inert=value;
   if(!value)for(const id of ['spec','item-set','skill-set'])$(id).disabled=!$(id).options.length;
-  $('copy').disabled=value||dirty;$('main-skill').disabled=value||dirty;$('config').inert=value||dirty;
+  $('copy').disabled=value||dirty;$('main-skill').disabled=value||dirty;$('config').inert=value||dirty;$('calc-detail-load').disabled=value||dirty;
   for(const id of ['node-id','node-add','node-remove'])$(id).disabled=value||dirty;
 }
 async function action(fn){
@@ -77,7 +78,7 @@ async function action(fn){
   // Clear the preceding result before decoding or sending an asynchronous request.
   status('PoB2 요청 처리 중…');
   try{await fn();}catch(e){
-    closeEngine();doc=null;engineXml='';$('workspace').hidden=true;
+    closeEngine();doc=null;engineXml='';clearCalculationDetails();$('workspace').hidden=true;
     status(e.message||String(e),true);
   }finally{setBusy(false);}
 }
@@ -190,10 +191,13 @@ function renderConfig(config){
   $('config').replaceChildren(...sections);
 }
 async function refresh(){
+  clearCalculationDetails();
   const stats=(await request('getStats')).data;
   const defence=(await request('getDefence')).data;
   const skills=(await request('getSkills',{skipAutoSelect:true})).data;
   if(!stats||!defence||!skills||!Object.values(stats).some(v=>typeof v==='number'&&Number.isFinite(v)))throw Error('PoB2 계산 결과가 없습니다.');
+  rawOutput=(await request('getRawOutputs')).data;
+  if(!rawOutput?.values||!Object.keys(rawOutput.values).length)throw Error('PoB2 원본 계산값 없음');
   const exported=(await request('exportBuild')).data?.code;
   if(typeof exported!=='string'||!exported.trim())throw Error('PoB2 빌드 내보내기 실패');
   const next=parse(exported);
@@ -212,8 +216,60 @@ async function refresh(){
   $('main-skill').value=String(skills.mainSocketGroup);
   $('full-dps').replaceChildren(...(Array.isArray(skills.skills)?skills.skills:[]).map(s=>el('p',name(s.name)+' · '+formatPobValue(String(s.dps),'ko')+' DPS × '+s.count)));
   renderEditors();renderConfig(config);$('workspace').hidden=false;setDirty(false);
+  renderRawOutput();
   status('PoB2 계산 완료'+configError);
 }
+
+function clearCalculationDetails(){
+  rawOutput=null;calculationDetails=null;
+  $('calc-raw-values').replaceChildren();$('calc-detail-entries').replaceChildren();
+  $('calc-detail-status').textContent='상세 계산 근거를 조회하세요.';
+  $('calc-detail-actor').value='player';
+}
+function renderRawOutput(){
+  const target=$('calc-raw-values');
+  if(!rawOutput){target.replaceChildren();return;}
+  const all={...rawOutput.values,...rawOutput.nonFinite};
+  const query=$('calc-raw-search').value.trim().toLowerCase(), frag=document.createDocumentFragment();
+  for(const key of Object.keys(all).sort()){
+    const label=localizeCalculatedMetric(key,'ko',dictionary);
+    if(query&&!key.toLowerCase().includes(query)&&!label.toLowerCase().includes(query))continue;
+    const row=el('tr');const title=el('th',label);title.scope='row';title.title=key;
+    const v=all[key];row.append(title,el('td',key),el('td',typeof v==='number'?formatPobValue(String(v),'ko'):String(v)));frag.append(row);
+  }
+  target.replaceChildren(frag);
+}
+function renderCalculationDetails(){
+  const result=calculationDetails;if(!result)return;
+  const query=$('calc-detail-search').value.trim().toLowerCase(), frag=document.createDocumentFragment();
+  for(const key of Object.keys(result.entries||{}).sort()){
+    const label=localizeCalculatedMetric(key,'ko',dictionary);
+    if(query&&!key.toLowerCase().includes(query)&&!label.toLowerCase().includes(query))continue;
+    const d=el('details',undefined,'editor');
+    const value=result.values?.[key];const summary=el('summary',label+' ('+key+')'+(value===undefined?'':' · '+formatPobValue(String(value),'ko')));
+    d.append(summary);
+    // Only render the potentially long engine-authored data when expanded.
+    d.addEventListener('toggle',()=>{if(d.open&&d.children.length===1)d.append(el('pre',JSON.stringify(result.entries[key],null,2),'calc-detail-pre'));});
+    frag.append(d);
+  }
+  $('calc-detail-entries').replaceChildren(frag);
+  $('calc-detail-status').textContent='CALCS · 스킬 그룹 '+result.calcSocketGroup+' / MAIN '+result.mainSocketGroup+' · '+result.buffMode+' · '+Object.keys(result.entries||{}).length+'개 계산 근거'+(result.omitted?' · 직렬화 제외/제한 '+result.omitted+'건':'');
+}
+$('calc-raw-search').oninput=renderRawOutput;
+$('calc-detail-search').oninput=renderCalculationDetails;
+$('calc-detail-load').onclick=async()=>{
+  if(busy||dirty||!ready)return;
+  setBusy(true);
+  $('calc-detail-entries').replaceChildren();calculationDetails=null;
+  $('calc-detail-status').textContent='원본 계산 근거 조회 중…';
+  try{
+    const result=(await request('getCalculationDetails',{actor:$('calc-detail-actor').value})).data;
+    if(!result?.entries||!Object.keys(result.entries).length)throw Error('상세 계산 근거 없음');
+    calculationDetails=result;renderCalculationDetails();
+  }catch(e){$('calc-detail-status').textContent='상세 계산 조회 실패: '+e.message;}
+  finally{setBusy(false);}
+};
+
 async function loadXml(xml){
   parse(xml);await boot();status('PoB2 빌드 계산 중…');
   await request('loadBuild',{xml});await refresh();
@@ -248,7 +304,7 @@ $('copy').onclick=async()=>{
 };
 $('reset').onclick=()=>{
   if(busy)return;
-  closeEngine();doc=null;engineXml='';$('source').value='';$('xml').value='';
+  closeEngine();doc=null;engineXml='';clearCalculationDetails();$('source').value='';$('xml').value='';
   for(const id of ['metrics','skill-stats','full-dps','items','gems','config','main-skill','spec','item-set','skill-set'])$(id).replaceChildren();
   $('workspace').hidden=true;setDirty(false);status('작업 빌드를 초기화했습니다. 기존 패시브 트리 원본은 유지됩니다.');
 };

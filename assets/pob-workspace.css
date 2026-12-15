@@ -5,3 +5,5 @@
 #workspace.dirty .metrics{opacity:.45}#workspace.dirty .metrics::before{content:'변경 전 수치 · 재계산 필요';color:#ffca82;grid-column:1/-1}
 
 #node-list{overflow-wrap:anywhere;max-height:12rem;overflow:auto}
+
+.calc-table-wrap{overflow:auto;max-height:28rem}.calc-raw-table{width:100%;border-collapse:collapse;font-size:.85rem}.calc-raw-table th,.calc-raw-table td{text-align:left;padding:.35rem;border-bottom:1px solid #344153;overflow-wrap:anywhere}.calc-raw-table td:last-child{text-align:right;font-variant-numeric:tabular-nums}.calc-detail-pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:28rem;overflow:auto;background:#0b1119;padding:.75rem}#workspace.dirty #calc-details{opacity:.55}#workspace.dirty #calc-details::before{content:'변경 전 계산 근거 · 재계산 필요';color:#ffca82}

@@ -117,6 +117,16 @@ try{
       assert(await page.locator('#workspace').isVisible());
       assert(await page.locator('#metrics .metric').count()>0,'No computed metrics');
       assert(await page.locator('#metrics [title="Life"]').count()>0,'Missing real Life output');
+      assert(await page.locator('#calc-raw-values th[title="Life"]').count()>0,'Missing raw MAIN Life');
+      assert(await page.locator('#calc-raw-values th').count()>50,'Raw output is unexpectedly limited');
+      await page.locator('#calc-detail-load').click();
+      await page.waitForFunction(()=>!document.querySelector('#calc-detail-load').disabled,null,{timeout:90000});
+      const detailStatus=await page.locator('#calc-detail-status').innerText();
+      assert.match(detailStatus,/^CALCS /,name+': '+detailStatus);
+      assert(await page.locator('#calc-detail-entries details').count()>0,'No actual CALCS breakdown');
+      await page.locator('#calc-detail-entries details').first().locator('summary').click();
+      assert(await page.locator('#calc-detail-entries details[open] pre').count()>0,'Missing original breakdown data');
+      console.log(name+': raw MAIN and original CALCS breakdown passed; '+detailStatus);
       const exported=await page.locator('#xml').inputValue();
       assert.match(exported,/<PathOfBuilding2[\s>]/);
       const buildInfo=await page.evaluate(xml=>{

@@ -78,7 +78,7 @@ export function makePlan(tree,ctx,ordinary,asc,choices){
   return {ids:unique([...ids]),attributes,attributeIds:unique(attributeIds)};
 }
 const signature=p=>JSON.stringify([p.ids,Object.entries(p.attributes).sort(([a],[b])=>Number(a)-Number(b)),p.attributeIds]);
-const responses={init:'init',loadBuild:'loadBuild',getStats:'stats',getDefence:'defence',getSkills:'skills',exportBuild:'exportBuild'};
+const responses={init:'init',loadBuild:'loadBuild',getStats:'stats',getDefence:'defence',getSkills:'skills',getRawOutputs:'rawOutputs',exportBuild:'exportBuild'};
 class Engine {
   constructor(){this.worker=null;this.pending=null;this.id=0;this.closed=false;this.lastLog='';}
   close(reason='계산 요청 취소'){
@@ -117,9 +117,8 @@ class Engine {
     await this.boot();
     const expected=specAt(parse(xml),index).spec;
     await this.request('loadBuild',{xml});
-    const stats=(await this.request('getStats')).data;
-    const defence=(await this.request('getDefence')).data;
-    const skills=(await this.request('getSkills',{skipAutoSelect:true})).data;
+    const raw=(await this.request('getRawOutputs')).data;
+    const values=numericMetrics(raw?.values);
     const exported=(await this.request('exportBuild')).data?.code;
     if(!exported)throw Error('PoB2 계산 결과를 검증할 수 없습니다.');
     const {tree,spec}=specAt(parse(exported),index);
@@ -131,7 +130,7 @@ class Engine {
     for(const tag of ['WeaponSet1','WeaponSet2'])if(setKey(child(spec,tag),'nodes')!==setKey(child(expected,tag),'nodes'))throw Error('PoB2 무기 세트 배분 불일치');
     const want=child(child(expected,'Overrides'),'AttributeOverride'),got=child(child(spec,'Overrides'),'AttributeOverride');
     for(const tag of ['strNodes','dexNodes','intNodes'])if(csv(want?.getAttribute(tag)).some(id=>!csv(got?.getAttribute(tag)).includes(id)))throw Error('PoB2 능력치 선택 불일치');
-    return numericMetrics(stats,defence,skills);
+    return values;
   }
 }
 /** Keep one worker and one calculation in flight. Discard superseded results. */
