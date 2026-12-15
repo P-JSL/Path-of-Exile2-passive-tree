@@ -157,3 +157,33 @@ test('native defence breakdown translates exact labels and preserves numeric ope
   for(const [source,expected] of cases)assert.equal(localizeBreakdownText(source),expected,source);
   for(const key of ["AvoidAllDamageFromHitsChance","AvoidProjectilesChance","BlindAvoidChance","BlockChanceMax","BlockChanceOverCap","BlockDuration","BlockEffect","ComprehensiveNetEnergyShieldRegen","ComprehensiveNetLifeRegen","ComprehensiveNetManaRegen","ComprehensiveNetWardRegen","ComprehensiveTotalNetRegen","CurseAvoidChance","DamageTakenOnBlock","EffectiveAverageBlockChance","EffectiveSpellSuppressionChance","EnergyShieldOnBlock","EnergyShieldOnSpellBlock","EnergyShieldOnSuppress","EnergyShieldRechargeDelay","EnergyShieldRecoveryCap","EnergyShieldRecoveryRateMod","ImpaleAvoidChance","InterruptStunAvoidChance","LifeOnBlock","LifeOnSuppress","LifeRecharge","LifeRecoveryRateMod","ManaOnBlock","ManaRecoveryRateMod","NetWardRegen","ProjectileBlockChance","SelfStunChance","ShieldBlockChance","SilenceAvoidChance","SpellBlockChanceMax","SpellBlockChanceOverCap","SpellProjectileBlockChance","SpellSuppressionChance","SpellSuppressionChanceOverCap","SpellSuppressionEffect","StunAvoidChance","StunDuration","StunThreshold","TotalNetRegen","WardOnBlock","EHPSurvivalTime"])assert.match(localizePobMetric(key,'ko',{}),/[가-힣]/,key);
 });
+
+test('native offence calculations preserve precise operands and dynamic damage keys',async()=>{
+  const {localizeBreakdownText,localizePobMetric}=await import('../assets/pob-localize.js');
+  const cases=[
+    ['x 1.25 ^8(added damage multiplier)','x 1.25 (추가 피해 배율)'],
+    ['x 0.75 ^8(25% converted to other damage types)','x 0.75 (다른 피해 유형으로 25% 전환)'],
+    ['+ 100 to 200 ^8(damage gained from other damage types)','+ 100 to 200 (다른 피해 유형에서 추가 획득한 피해)'],
+    ['Crit is overcapped by 12.50% (50% increased Critical Hit Chance)','치명타 확률 상한 12.50% 초과 (치명타 확률 50% 증가)'],
+    ['Chance on Crit: 100%','치명타 시 확률: 100%'],
+    ['(1/3) x 20 + (2/3) x 40 = 33.3 ^8(average from crits)','(1/3) x 20 + (2/3) x 40 = 33.3 (치명타 평균 피해)'],
+    ['x 1.50 ^8(multiplier from 50% chance to deal double damage)','x 1.50 (2배 피해 확률 50%에 의한 배율)'],
+    ['Regular Hit Freeze buildup','일반 명중 동결 축적량'],
+    ['Crit Avg: 15.7%','치명타 평균: 15.7%'],
+    ['x 0.20 ^8(ailment deals 20% per second)','x 0.20 (상태 이상 초당 피해 20%)'],
+    ['Effect of Chill: ^8(capped at 30%)','냉각 효과: (상한 30%)'],
+    ['For freeze to apply for the minimum of 0.3 seconds, target must have no more than 12345 Ailment Threshold.','최소 0.3초 동안 동결을 적용하려면 대상의 상태 이상 한계치가 12345 이하여야 합니다.'],
+    ['(minimum: 0.10s, maximum: 2.50s)','(최소: 0.10초, 최대: 2.50초)'],
+    ['= 50.0 ^8total damage of all stacks','= 50.0 모든 중첩의 총 피해'],
+    ['x 1.234567 ^8(unknown offence annotation)','x 1.234567 (unknown offence annotation)']
+  ];
+  for(const [source,expected] of cases)assert.equal(localizeBreakdownText(source),expected,source);
+  for(const key of ["AccuracyHitChance","AccuracyHitChanceUncapped","ArmourBreakPerHit","AverageBurstHits","AverageHitToMonsterLifePercentage","BonusCritDotMultiplier","BurningGroundDPS","BurningGroundFromIgnite","CausticGroundDPS","CausticGroundFromPoison","ChaosPoisonChance","ChillDurationMod","ChillEffectMod","ChillSourceEffect","CorruptingBloodDPS","CullingDPS","DecayDPS","DoubleDamageChance","DoubleDamageChanceOnCrit","DoubleDamageEffect","EnergyShieldLeechAmountPerHit","EnergyShieldLeechGainPerHit","EnergyShieldOnHit","EnergyShieldOnHitRate","FreezeDurationMod","HitSpeed","HitTime","ImpaleChanceOnCrit","ImpaleDPS","ImpaleStoredDamage","KnockbackChanceOnCrit","KnockbackChanceOnHit","LifeLeechAmountPerHit","LifeLeechGainPerHit","LifeOnHit","LifeOnHitRate","ManaLeechGainPerHit","ManaOnHit","ManaOnHitRate","PreBifurcateCritChance","PreEffectiveCritMultiplier","PvpAverageDamage","PvpAverageHit","PvpTotalDPS","ReservationDPS","ScaledDamageEffect","SelfHitDamage","TripleDamageChance","TripleDamageChanceOnCrit","TripleDamageEffect","WithDotDPS","WithImpaleDPS"])assert.match(localizePobMetric(key,'ko',{}),/[가-힣]/,key);
+  assert.equal(localizePobMetric('ColdSummedMinBase'),'냉기 합산 최소 기본 피해');
+  assert.equal(localizePobMetric('FreezeBuildupAvg'),'동결 평균 축적량');
+  assert.equal(localizePobMetric('IgniteChancePerHit'),'점화 명중당 확률');
+  assert.equal(localizePobMetric('MainHand.ColdStoredCritAvg'),'주무기 · 냉기 저장된 평균 치명타 피해');
+  assert.equal(localizePobMetric('Minion.TotalDPS'),'소환수 · 전체 DPS');
+  assert.equal(localizePobMetric('ColdFutureUnrecognized'),'ColdFutureUnrecognized');
+  assert.equal(localizePobMetric('MainHand.ColdStoredCritAvg','en'),'MainHand.ColdStoredCritAvg');
+});

@@ -41,6 +41,58 @@ const fields={
   'Maximum Life':'최대 생명력','Maximum Mana':'최대 마나'
 };
 const metricKeys={
+  AccuracyHitChance:"정확도 기반 명중 확률",
+  AccuracyHitChanceUncapped:"상한 적용 전 정확도 기반 명중 확률",
+  ArmourBreakPerHit:"명중당 방어구 파괴량",
+  AverageBurstHits:"평균 연속 명중 횟수",
+  AverageHitToMonsterLifePercentage:"몬스터 생명력 대비 평균 명중 피해 비율",
+  BonusCritDotMultiplier:"치명타 지속 피해 추가 배율",
+  BurningGroundDPS:"불타는 지대 DPS",
+  BurningGroundFromIgnite:"점화 기반 불타는 지대",
+  CausticGroundDPS:"부식성 지대 DPS",
+  CausticGroundFromPoison:"중독 기반 부식성 지대",
+  ChaosPoisonChance:"카오스 피해 중독 확률",
+  ChillDurationMod:"냉각 지속시간 배율",
+  ChillEffectMod:"냉각 효과 배율",
+  ChillSourceEffect:"원인 스킬의 냉각 효과",
+  CorruptingBloodDPS:"타락한 피 DPS",
+  CullingDPS:"마무리 타격 반영 DPS",
+  DecayDPS:"부패 DPS",
+  DoubleDamageChance:"2배 피해 확률",
+  DoubleDamageChanceOnCrit:"치명타 시 2배 피해 확률",
+  DoubleDamageEffect:"2배 피해의 기댓값 기여",
+  EnergyShieldLeechAmountPerHit:"명중당 에너지 보호막 흡수량",
+  EnergyShieldLeechGainPerHit:"명중당 에너지 보호막 흡수 획득량",
+  EnergyShieldOnHit:"명중 시 에너지 보호막 획득",
+  EnergyShieldOnHitRate:"초당 명중 시 에너지 보호막 획득량",
+  FreezeDurationMod:"동결 지속시간 배율",
+  HitSpeed:"초당 명중 횟수",
+  HitTime:"명중 간격",
+  ImpaleChanceOnCrit:"치명타 시 꿰뚫기 확률",
+  ImpaleDPS:"꿰뚫기 DPS",
+  ImpaleStoredDamage:"꿰뚫기 저장 피해",
+  KnockbackChanceOnCrit:"치명타 시 밀어내기 확률",
+  KnockbackChanceOnHit:"명중 시 밀어내기 확률",
+  LifeLeechAmountPerHit:"명중당 생명력 흡수량",
+  LifeLeechGainPerHit:"명중당 생명력 흡수 획득량",
+  LifeOnHit:"명중 시 생명력 획득",
+  LifeOnHitRate:"초당 명중 시 생명력 획득량",
+  ManaLeechGainPerHit:"명중당 마나 흡수 획득량",
+  ManaOnHit:"명중 시 마나 획득",
+  ManaOnHitRate:"초당 명중 시 마나 획득량",
+  PreBifurcateCritChance:"치명타 분기 적용 전 확률",
+  PreEffectiveCritMultiplier:"유효 보정 전 치명타 피해 배율",
+  PvpAverageDamage:"PvP 평균 피해",
+  PvpAverageHit:"PvP 평균 명중 피해",
+  PvpTotalDPS:"PvP 총 DPS",
+  ReservationDPS:"점유 기반 DPS",
+  ScaledDamageEffect:"보정된 피해 효과",
+  SelfHitDamage:"자신에게 주는 명중 피해",
+  TripleDamageChance:"3배 피해 확률",
+  TripleDamageChanceOnCrit:"치명타 시 3배 피해 확률",
+  TripleDamageEffect:"3배 피해의 기댓값 기여",
+  WithDotDPS:"지속 피해 포함 DPS",
+  WithImpaleDPS:"꿰뚫기 포함 DPS",
   AvoidAllDamageFromHitsChance:"명중 피해 전체 회피 확률",
   AvoidProjectilesChance:"투사체 회피 확률",
   BlindAvoidChance:"실명 회피 확률",
@@ -237,9 +289,21 @@ export function localizePobSlot(name, language='ko') {
   };
   return slots[slot] || slot;
 }
+// CalcOffence.lua builds these keys from a damage type or ailment + suffix.
+const offencePrefixes={"Physical":"물리","Fire":"화염","Cold":"냉기","Lightning":"번개","Chaos":"카오스","Bleed":"출혈","Ignite":"점화","Poison":"중독","Freeze":"동결","Shock":"감전","Chill":"냉각","Electrocute":"감전사"};
+const offenceSuffixes={"BuildupAvg":"평균 축적량","Chance":"확률","ChanceOnCrit":"치명타 시 확률","ChanceOnHit":"명중 시 확률","ChancePerHit":"명중당 확률","CritAverage":"평균 치명타 피해","CritMax":"최대 치명타 피해","CritMin":"최소 치명타 피해","DPS":"DPS","Damage":"피해","Dot":"지속 피해","DotEffMult":"유효 지속 피해 배율","Duration":"지속시간","EffMult":"유효 배율","EffectMod":"효과 배율","HitAverage":"평균 명중 피해","MagnitudeEffect":"강도 효과","Max":"최댓값","Min":"최솟값","Resist":"저항","RollAverage":"평균 굴림","StackPotential":"예상 중첩 수","StackPotentialPercent":"예상 중첩 비율","StacksMax":"최대 중첩 수","StoredCombinedAvg":"저장된 합산 평균 피해","StoredCritAvg":"저장된 평균 치명타 피해","StoredCritMax":"저장된 최대 치명타 피해","StoredCritMin":"저장된 최소 치명타 피해","StoredHitAvg":"저장된 평균 명중 피해","StoredHitMax":"저장된 최대 명중 피해","StoredHitMin":"저장된 최소 명중 피해","SummedMaxBase":"합산 최대 기본 피해","SummedMinBase":"합산 최소 기본 피해","UnmitigatedDamage":"경감 전 피해"};
+const metricNamespaces={MainHand:'주무기',OffHand:'보조무기',Minion:'소환수'};
 export function localizePobMetric(name,language='ko',dict={}) {
   if(language!=='ko') return String(name);
-  if(metricKeys[name]) return metricKeys[name];
+  if(Object.hasOwn(metricKeys,name))return metricKeys[name];
+  const namespace=/^(MainHand|OffHand|Minion)\.(.+)$/.exec(String(name));
+  if(namespace)return metricNamespaces[namespace[1]]+' · '+localizePobMetric(namespace[2],language,dict);
+  for(const [prefix,label] of Object.entries(offencePrefixes)){
+    if(String(name).startsWith(prefix)){
+      const suffix=String(name).slice(prefix.length);
+      if(Object.hasOwn(offenceSuffixes,suffix))return label+' '+offenceSuffixes[suffix];
+    }
+  }
   const spaced=String(name).replace(/([a-z0-9])([A-Z])/g,'$1 $2')
     .replace(/([A-Z])([A-Z][a-z])/g,'$1 $2');
   const known=exact(dict.ui,spaced)||exact(dict.ui,spaced+':')?.replace(/:$/,'');
@@ -357,6 +421,78 @@ export function localizeCalculatedMetric(key,language='ko',dict={}){
 
 // Exact labels from PoB CalcBreakdown / CalcBreakdownControl, not new formulas.
 const breakdownLabels={
+  "hit time override":"명중 간격 덮어쓰기",
+  "attack time":"공격 시간",
+  "cast time":"시전 시간",
+  "channel time multiplier":"집중 유지 시간 배율",
+  "hit time + cooldown":"명중 간격 + 재사용 대기시간",
+  "hit time":"명중 간격",
+  "Critical Weakness":"치명타 약화",
+  "crit chance":"치명타 확률",
+  "chance to hit":"명중 확률",
+  "critical cull override":"치명타 마무리 타격 덮어쓰기",
+  "damage from weapon":"무기 피해",
+  "damage from skill":"스킬 피해",
+  "added damage":"추가 피해",
+  "added damage multiplier":"추가 피해 배율",
+  "base damage multiplier":"기본 피해 배율",
+  "damage converted from other damage types":"다른 피해 유형에서 전환된 피해",
+  "damage gained from other damage types":"다른 피해 유형에서 추가 획득한 피해",
+  "total damage":"총 피해",
+  "average from non-crits":"비치명타 평균 피해",
+  "average from crits":"치명타 평균 피해",
+  "damage from non-crits":"비치명타 피해 기여분",
+  "damage from crits":"치명타 피해 기여분",
+  "average hit":"평균 명중 피해",
+  "number of repeats":"반복 횟수",
+  "repeat penalty":"반복 페널티",
+  "repeat damage total":"반복 피해 합계",
+  "first hit":"첫 명중",
+  "number of hits":"명중 횟수",
+  "total burst damage":"연속 공격 피해 합계",
+  "average pvp hit":"PvP 평균 명중 피해",
+  "average":"평균",
+  "skill hits with both weapons at once":"두 무기로 동시에 명중",
+  "skill hits once with each weapon":"각 무기로 한 번씩 명중",
+  "skill alternates weapons":"무기를 번갈아 사용",
+  "chance from non-crits":"비치명타 확률 기여분",
+  "chance from crits":"치명타 확률 기여분",
+  "source damage":"원인 피해",
+  "ailment stacks config override":"설정에서 지정한 상태 이상 중첩 수",
+  "chance to apply":"적용 확률",
+  "DPS multiplier for this skill":"해당 스킬의 DPS 배율",
+  "max number of stacks":"최대 중첩 수",
+  "ailment magnitude effect":"상태 이상 강도 효과",
+  "ailment effect modifier":"상태 이상 효과 배율",
+  "avg ailment stacks":"평균 상태 이상 중첩 수",
+  "effective DPS modifier from enemy debuffs":"적 디버프에 의한 유효 DPS 배율",
+  "Uncapped raw ailment DPS":"상한 적용 전 상태 이상 원본 DPS",
+  "Capped ailment DPS":"상한 적용 후 상태 이상 DPS",
+  "ailment DPS Range":"상태 이상 DPS 범위",
+  "Uncapped ailment DPS Range":"상한 적용 전 상태 이상 DPS 범위",
+  "Capped ailment DPS Range":"상한 적용 후 상태 이상 DPS 범위",
+  "DPS of all stacks":"모든 중첩의 DPS",
+  "ailment duration":"상태 이상 지속시간",
+  "duration modifier":"지속시간 배율",
+  "burn rate modifier":"연소 속도 배율",
+  "debuff expires slower/faster":"디버프 만료 속도 감소/증가",
+  "Ailment Threshold":"상태 이상 한계치",
+  "base duration":"기본 지속시간",
+  "increased/reduced duration":"지속시간 증가/감소",
+  "more/less duration":"지속시간 증폭/감폭",
+  "increased/reduced stun duration":"기절 지속시간 증가/감소",
+  "more/less stun duration":"기절 지속시간 증폭/감폭",
+  "chance to double stun duration":"기절 지속시간 두 배 확률",
+  "increased/reduced enemy stun recovery":"적 기절 회복 속도 증가/감소",
+  "enemy action speed":"적 행동 속도",
+  "increased effectiveness":"효과 증가",
+  "stored damage":"저장 피해",
+  "impale chance":"꿰뚫기 확률",
+  "impale enemy physical damage reduction":"꿰뚫기 계산의 적 물리 피해 감소",
+  "impale enemy damage taken":"꿰뚫기 계산의 적 받는 피해",
+  "impale damage multiplier":"꿰뚫기 피해 배율",
+  "Resulting ailment effect":"최종 상태 이상 효과",
+  "note that for effects that care about duration this is ignored":"지속시간 자체를 참조하는 효과에는 이 보정을 적용하지 않음",
   "Over-Time Leech:":"시간에 따른 흡수:",
   "Instant Leech Rate:":"즉시 흡수 속도:",
   "Recharge rate:":"재충전 속도:",
@@ -516,6 +652,30 @@ function defenceLine(line){
   if((m=/^(\d+)% increased (Energy Shield|Armour|Evasion Rating) per (\d+) (Strength|Dexterity|Intelligence)$/.exec(line)))return fields[m[4]]+' '+m[3]+'당 '+fields[m[2]]+' '+m[1]+'% 증가';
   return line;
 }
+// Source formats from CalcOffence.lua. Preserve the exact number strings.
+function offenceAnnotation(label){
+  let m;
+  if((m=/^([\d.]+)% converted to other damage types$/.exec(label)))return '다른 피해 유형으로 '+m[1]+'% 전환';
+  if((m=/^multiplier from ([\d.]+)% chance to deal (double|triple) damage$/.exec(label)))return (m[2]==='double'?'2배':'3배')+' 피해 확률 '+m[1]+'%에 의한 배율';
+  if((m=/^1 \+ ([\d.]+) \+ ([\d.]+) multiplier from ([\d.]+)% chance to deal double damage and ([\d.]+)% chance to deal triple damage$/.exec(label)))return '1 + '+m[1]+' + '+m[2]+' 배율: 2배 피해 확률 '+m[3]+'%, 3배 피해 확률 '+m[4]+'%';
+  if((m=/^ailment deals ([\d.]+)% per second$/.exec(label)))return '상태 이상 초당 피해 '+m[1]+'%';
+  if((m=/^capped at ([\d.]+)%$/.exec(label)))return '상한 '+m[1]+'%';
+  if((m=/^minimum: ([\d.]+)s, maximum: ([\d.]+)s$/.exec(label)))return '최소: '+m[1]+'초, 최대: '+m[2]+'초';
+  if(label==='Duration / max(Cooldown, Cast Time)')return '지속시간 / max(재사용 대기시간, 시전 시간)';
+  if(label==='Duration / Attack Time')return '지속시간 / 공격 시간';
+  return label;
+}
+function offenceLine(line){
+  let m;
+  if((m=/^Crit is overcapped by ([\d.]+)% \(([\d.]+)% increased Critical Hit Chance\)$/.exec(line)))return '치명타 확률 상한 '+m[1]+'% 초과 (치명타 확률 '+m[2]+'% 증가)';
+  if((m=/^Chance on (Non-crit|Crit): ([\d.]+)%$/.exec(line)))return (m[1]==='Crit'?'치명타':'비치명타')+' 시 확률: '+m[2]+'%';
+  if((m=/^Portion of total damage: ([\d.]+)%$/.exec(line)))return '총 피해 비중: '+m[1]+'%';
+  if((m=/^(Regular Hit|Crit|Average) (Freeze|Shock|Electrocute|Stun) buildup$/.exec(line)))return ({'Regular Hit':'일반 명중',Crit:'치명타',Average:'평균'})[m[1]]+' '+(offencePrefixes[m[2]]||'기절')+' 축적량';
+  if((m=/^(Min|Max|Avg|Crit Min|Crit Max|Crit Avg): ([\d.]+)%$/.exec(line)))return ({Min:'최소',Max:'최대',Avg:'평균','Crit Min':'치명타 최소','Crit Max':'치명타 최대','Crit Avg':'치명타 평균'})[m[1]]+': '+m[2]+'%';
+  if((m=/^For freeze to apply for the minimum of (0\.3) seconds, target must have no more than ([\d.]+) Ailment Threshold\.$/.exec(line)))return '최소 '+m[1]+'초 동안 동결을 적용하려면 대상의 상태 이상 한계치가 '+m[2]+' 이하여야 합니다.';
+  if((m=/^(Freeze|Shock|Chill|Ignite|Poison|Bleed|Electrocute) Effect$/.exec(line)))return offencePrefixes[m[1]]+' 효과';
+  return line.replace(/^Effect of Chill:/,'냉각 효과:').replace(/ total damage of all stacks$/,' 모든 중첩의 총 피해').replace(/ min\(hit time, cooldown\)$/,' min(명중 간격, 재사용 대기시간)');
+}
 export function localizeBreakdownText(value,dict={}){
   const clean=String(value??'').replace(/\^x[0-9a-f]{6}|\^[0-9]/gi,'');
   if(Object.hasOwn(breakdownLabels,clean))return breakdownLabels[clean];
@@ -524,17 +684,17 @@ export function localizeBreakdownText(value,dict={}){
   // Handle the whole annotation before inner parentheses, e.g. sqrt(...).
   const wrapped=/^\((.*)\)$/.exec(clean);
   if(wrapped){
-    const translated=triggerAnnotation(wrapped[1],dict);
+    const translated=offenceAnnotation(defenceAnnotation(triggerAnnotation(wrapped[1],dict)));
     if(translated!==wrapped[1])return '('+translated+')';
   }
   let out=clean.replace(/\(([^()]*)\)/g,(whole,label)=>{
-    const translated=defenceAnnotation(triggerAnnotation(label,dict));
+    const translated=offenceAnnotation(defenceAnnotation(triggerAnnotation(label,dict)));
     return translated===label?whole:'('+translated+')';
   });
   out=out.replace(/^(\d+(?:\.\d+)?) (Shocks|Ignites|Freezes) per second, (\d+(?:\.\d+)?) base Energy each(?= \(|$)/,(_,rate,event,energy)=>'초당 '+triggerEvent(event)+' '+rate+'회, 각각 기본 에너지 '+energy);
   out=out.replace(/\(Monster Power x (\d+)\)/g,'(몬스터 위력 x $1)');
   out=out.replace(/ per second$/,' 초당').replace(/^Enemy resistance:/,'적 저항:').replace(/^Enemy physical damage reduction:/,'적 물리 피해 감소:');
-  return defenceLine(out);
+  return offenceLine(defenceLine(out));
 }
 export function breakdownArray(value){
   // Lua maps use 1-based keys; JSON arrays use 0-based indexes.
