@@ -34,9 +34,11 @@ try{
   let available=false;
   for(let i=0;i<50;i++){try{if((await fetch(url)).ok){available=true;break;}}catch{}await sleep(200);}
   assert(available,'Local static server did not start');
+  const browserFailures=[];
   for(const [name,launcher,opts] of [['Chromium',chromium,{}],['WebKit',webkit,{viewport:{width:390,height:844},isMobile:true,hasTouch:true}]]){
     const browser=await launcher.launch({headless:true});
     try{
+      const matrixFailures=[];
 
       // Exercise the actual planner with node sprite requests explicitly forbidden.
       let comparedBeforeEvasion;
@@ -563,6 +565,134 @@ try{
         near(label+' exact fire maximum hit',stats.FireMaximumHitTaken,expected);
       }
       console.log(name+': formula matrix passed '+JSON.stringify({baseHit,add: addSpell.FireStoredHitMin,mult:multSpell.FireStoredHitMin,bowBase:attackStat(bowBase,'PhysicalMinBase'),bowLocal:attackStat(bowLocal,'PhysicalMinBase'),crit:crit.CritChance,exposureResults,maxHit:[defenceBase.FireMaximumHitTaken,defenceRes.FireMaximumHitTaken],ehp:[defenceBase.TotalEHP,defenceRes.TotalEHP]}));
+      // Run independent source-backed defensive/DPS groups in one batch.
+      // Collect errors by group; never convert a failure into a successful build.
+      const auditCase=async(label,run)=>{
+        try{
+          const details=await run();
+          console.log(name+': formula audit PASS '+label+' '+JSON.stringify(details??{}));
+        }catch(error){
+          matrixFailures.push(new Error(label+': '+error.message,{cause:error}));
+          console.error(name+': formula audit FAIL '+label+' '+(error.stack||error.message));
+        }
+      };
+      const defensiveInputs=enemyType('None')+'<Input name="enemyCritChance" number="0"/>';
+      const defensiveFixture=(mods,inputs='')=>loadRegression(spellFixture(mods,defensiveInputs+inputs));
+      const damageTypes=['Physical','Fire','Cold','Lightning','Chaos'];
+      const roundNative=n=>Math.floor(n+.5);
+      // CalcOffence.lua: average hit already includes critical expectation;
+      // accuracy is applied exactly once before hit rate and quantity scaling.
+      await auditCase('final DPS and critical expectation',async()=>{
+        for(const stats of [spellBase,addSpell,multSpell,crit,projectileSpell]){
+          near('average damage',stats.AverageDamage,stats.AverageHit*stats.HitChance/100);
+          near('total hit DPS',stats.TotalDPS,stats.AverageDamage*(stats.HitSpeed??stats.Speed)*stats.DpsMultiplier*Math.max(stats.QuantityMultiplier??1,1));
+          near('crit expectation',stats.CritEffect,1+stats.CritChance/100*(stats.CritMultiplier-1));
+        }
+        return {dps:multSpell.TotalDPS,averageHit:multSpell.AverageHit,hitChance:multSpell.HitChance};
+      });
+      // Data.lua ArmourRatio=10; CalcDefence.lua rounds the armour-derived
+      // reduction before applying flat PDR, cap and overwhelm.
+      for(const raw of [100,500,1000]){
+        await auditCase('armour nonlinear raw '+raw,async()=>{
+          const stats=await defensiveFixture('+10000 to Armour','<Input name="enemyPhysicalDamage" number="'+raw+'"/>');
+          near('armour base',stats.Armour,10000);
+          near('effective physical armour',stats.PhysicalEffectiveAppliedArmour,10000);
+          const damage=stats.PhysicalTakenDamage;
+          assert(damage>0&&Number.isFinite(damage),'missing incoming physical damage');
+          const cap=stats.PhysicalDamageReductionMax;
+          const fromArmour=Math.min(cap,roundNative(100*10000/(10000+10*damage)));
+          const flat=stats.BasePhysicalDamageReductionWhenHit??stats.BasePhysicalDamageReduction??0;
+          const expected=Math.max(0,Math.min(cap,Math.min(cap,fromArmour+flat)-(stats.PhysicalEnemyOverwhelm??0)));
+          near('armour DR',stats.PhysicalDamageReduction,expected);
+          return {raw:damage,armour:stats.Armour,reduction:expected};
+        });
+      }
+      // The no-shift fixture isolates the same mitigation layers for all types.
+      await auditCase('defensive INC/RED and MORE/LESS',async()=>{
+        const base=await defensiveFixture('+100 to maximum Life');
+        const changed=await defensiveFixture('+100 to maximum Life\n20% increased Damage Taken\n50% reduced Damage Taken\n20% less Damage Taken\n25% less Damage Taken');
+        const ratio=(1+.2-.5)*.8*.75;
+        for(const type of damageTypes){
+          const key=type+'AfterReductionTakenHitMulti';
+          near(type+' damage taken multiplier',changed[key],base[key]*ratio);
+        }
+        return {ratio,fire:changed.FireAfterReductionTakenHitMulti};
+      });
+      // Native TestDefence_spec.lua: redirection moves only INC/RED, not MORE.
+      await auditCase('Runic Ward redirection INC vs MORE',async()=>{
+        const inc=await defensiveFixture('+100 to maximum Runic Ward\n100% increased maximum Runic Ward\n100% increased maximum Energy Shield\nIncreases and Reductions to maximum Energy Shield instead apply to Ward');
+        near('redirected Ward INC',inc.Ward,300);
+        const more=await defensiveFixture('+100 to maximum Runic Ward\n100% more maximum Energy Shield\nIncreases and Reductions to maximum Energy Shield instead apply to Ward');
+        near('ES MORE not redirected to Ward',more.Ward,100);
+        return {inc:inc.Ward,more:more.Ward};
+      });
+      await auditCase('Runic Ward hit pool and bypass',async()=>{
+        const base=await defensiveFixture('');
+        const ward=await defensiveFixture('+100 to maximum Runic Ward');
+        const bypass=await defensiveFixture('+100 to maximum Runic Ward\nAll damage taken bypasses Runic Ward');
+        near('ward base',ward.Ward,100);
+        near('bypassed ward still exists',bypass.Ward,100);
+        for(const type of damageTypes){
+          near(type+' ward hit pool',ward[type+'TotalHitPool'],base[type+'TotalHitPool']+100);
+          near(type+' bypassed ward hit pool',bypass[type+'TotalHitPool'],base[type+'TotalHitPool']);
+          near(type+' ward general pool',ward[type+'TotalPool'],base[type+'TotalPool']+100);
+          near(type+' bypassed ward general pool',bypass[type+'TotalPool'],base[type+'TotalPool']);
+        }
+        return {fire:[base.FireTotalHitPool,ward.FireTotalHitPool,bypass.FireTotalHitPool]};
+      });
+      // No other defensive resources. Chaos has a 2x ES consumption factor
+      // by default, not an unconditional bypass as in PoE1.
+      for(const bypass of [0,50,100]){
+        await auditCase('ES bypass '+bypass,async()=>{
+          const stats=await defensiveFixture('+300 to Energy Shield'+(bypass===100?'\nAll damage taken bypasses Energy Shield':bypass?'\n'+bypass+'% of damage taken bypasses Energy Shield':''));
+          assert(stats.EnergyShieldRecoveryCap>0,'ES fixture did not grant shield');
+          for(const type of damageTypes){
+            const life=stats[type+'MoMHitPool'];
+            const shield=stats.EnergyShieldRecoveryCap/(type==='Chaos'?2:1);
+            const f=bypass/100;
+            near(type+' bypass percent',stats[type+'EnergyShieldBypass'],bypass);
+            const expected=f===1?life:f===0?life+shield:life+Math.min(shield,life*(1-f)/f);
+            near(type+' hit pool with bypass',stats[type+'TotalHitPool'],expected);
+          }
+          return {es:stats.EnergyShieldRecoveryCap,fire:stats.FireTotalHitPool,chaos:stats.ChaosTotalHitPool};
+        });
+      }
+      // Native shared MoM formula: only available unreserved mana can absorb
+      // damage, and life may be exhausted before the entire mana pool is used.
+      for(const percent of [25,50,100]){
+        await auditCase('MoM allocation '+percent,async()=>{
+          const mod=percent===100?'All damage is taken from Mana before Life':percent+'% of Damage is taken from Mana before Life';
+          const stats=await defensiveFixture('+300 to maximum Mana\n'+mod);
+          near('shared MoM percent',stats.sharedMindOverMatter,percent);
+          const life=stats.LifeHitPool,mana=Math.max(stats.ManaUnreserved,0),f=percent/100;
+          assert(life>0&&mana>0,'invalid life or mana pool');
+          const expected=f===1?life+mana:life+Math.min(mana,life*f/(1-f));
+          near('shared MoM hit pool',stats.sharedMoMHitPool,expected);
+          for(const type of damageTypes)near(type+' MoM hit pool',stats[type+'MoMHitPool'],expected);
+          return {life,mana,percent,pool:expected};
+        });
+      }
+      await auditCase('EB converts flat ES and combines with MoM',async()=>{
+        const baseMods='All damage is taken from Mana before Life\nConverts all Energy Shield to Mana';
+        const before=await defensiveFixture(baseMods);
+        const after=await defensiveFixture(baseMods+'\n+100 to Energy Shield');
+        near('converted ES is zero',after.EnergyShield,0);
+        near('converted flat ES increases mana',after.Mana-before.Mana,100);
+        near('converted mana increases MoM pool',after.sharedMoMHitPool-before.sharedMoMHitPool,100);
+        return {mana:[before.Mana,after.Mana],pool:[before.sharedMoMHitPool,after.sharedMoMHitPool]};
+      });
+      // A full one-way shift avoids the upstream approximate mixed-pool solver.
+      // The target resistance is used, not the original damage type.
+      await auditCase('100% fire damage taken as lightning',async()=>{
+        const mods='+100 to maximum Life\n+60% to Lightning Resistance';
+        const base=await defensiveFixture(mods);
+        const shifted=await defensiveFixture(mods+'\n100% of Fire Damage taken as Lightning');
+        near('fire maximum hit uses lightning destination',shifted.FireMaximumHitTaken,shifted.LightningMaximumHitTaken);
+        near('unrelated cold maximum hit',shifted.ColdMaximumHitTaken,base.ColdMaximumHitTaken);
+        assert(shifted.FireMaximumHitTaken>base.FireMaximumHitTaken,'full incoming damage shift did not improve maximum hit');
+        return {before:base.FireMaximumHitTaken,after:shifted.FireMaximumHitTaken,lightning:shifted.LightningMaximumHitTaken};
+      });
+      console.log(name+': comprehensive formula audit '+JSON.stringify({failed:matrixFailures.length,errors:matrixFailures.map(e=>e.message)}));
       // Real 1.0 passive ID from the repository tree: Electric Amplification.
       await loadRegression(fixtureXml);
       const beforePassiveGain=await gainRate('Fire','Lightning');
@@ -829,7 +959,12 @@ try{
       console.log(name+': native historic keystone replacement / variant / allocation / round trip passed: '+JSON.stringify({count:vorana.length,nodeId:candidate.nodeId,from:vorana[0].currentName,to:medved[0].currentName}));
       await page.locator('#reset').click();
       assert.deepEqual(errors,[]);
+      if(matrixFailures.length)throw new AggregateError(matrixFailures,name+': '+matrixFailures.length+' independent formula groups failed: '+matrixFailures.map(e=>e.message).join(' | '));
       console.log(name+': PoB WASM calculation, XML round-trip and reset passed');
+    }catch(error){
+      browserFailures.push(new Error(name+': '+error.message,{cause:error}));
+      console.error(name+': smoke failure '+(error.stack||error.message));
     }finally{await browser.close();}
   }
+  if(browserFailures.length)throw new AggregateError(browserFailures,'Browser smoke failed: '+browserFailures.map(e=>e.message).join(' | '));
 }finally{server.kill();}
