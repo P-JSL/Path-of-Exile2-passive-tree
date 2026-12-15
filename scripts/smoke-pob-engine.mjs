@@ -808,22 +808,37 @@ try{
         assert(mixed.FireMaximumHitTaken>base.FireMaximumHitTaken&&mixed.FireMaximumHitTaken<base.LightningMaximumHitTaken,'mixed hit outside endpoint bounds');
         return {fire:base.FireMaximumHitTaken,lightning:base.LightningMaximumHitTaken,expected,actual:mixed.FireMaximumHitTaken};
       });
-      // CalcPerform.lua: configured Shock magnitude contributes to the
-      // enemy's additive DamageTaken bucket, not the player's base damage.
-      await auditCase('configured shock magnitude and cap',async()=>{
-        const baseInputs=enemyRes+enemyType('None');
-        const results=[];
-        for(const [enabled,magnitude] of [[false,30],[true,10],[true,30],[true,100],[true,150]]){
-          const inputs=baseInputs+'<Input name="conditionEnemyShocked" boolean="'+enabled+'"/><Input name="conditionShockEffect" number="'+magnitude+'"/>';
-          const stats=await scaledSpell('',inputs);
-          const expected=enabled?Math.min(magnitude,100):0;
+      // CalcSetup.lua creates a conditional ShockBase (20 in the pinned
+      // game constants). CalcPerform.lua scales that base, chooses the
+      // strongest source versus configured ShockVal, then caps and floors.
+      // A configured magnitude is already the applied magnitude: do not
+      // multiply that value by the player's shock magnitude modifiers again.
+      const shockCases=[
+        {label:'disabled',enabled:false,magnitude:30},
+        {label:'zero input',enabled:true,magnitude:0},
+        {label:'below base',enabled:true,magnitude:10},
+        {label:'base boundary',enabled:true,magnitude:20},
+        {label:'above base',enabled:true,magnitude:30},
+        {label:'default cap',enabled:true,magnitude:100},
+        {label:'above default cap',enabled:true,magnitude:150},
+        {label:'scaled base wins',enabled:true,magnitude:10,inc:50},
+        {label:'configured source wins',enabled:true,magnitude:40,inc:50},
+        {label:'custom cap',enabled:true,magnitude:90,cap:40},
+        {label:'scaled base capped',enabled:true,magnitude:10,inc:200,cap:40},
+        {label:'disabled restored',enabled:false,magnitude:90,inc:50}
+      ];
+      for(const {label,enabled,magnitude,inc=0,cap=100} of shockCases){
+        await auditCase('configured shock '+label,async()=>{
+          const inputs=enemyRes+enemyType('None')+'<Input name="conditionEnemyShocked" boolean="'+enabled+'"/><Input name="conditionShockEffect" number="'+magnitude+'"/>';
+          const mods=[inc?inc+'% increased Magnitude of Shock':'',cap!==100?'Maximum effect of Shock is '+cap+'% increased Damage Taken':''].filter(Boolean).join('\n');
+          const stats=await scaledSpell(mods,inputs);
+          const expected=enabled?Math.floor(Math.min(Math.max(20*(1+inc/100),magnitude),cap)):0;
           near('configured shock current magnitude',stats.CurrentShock??0,expected);
           near('configured shock damage taken',stats.FireEffMult,.6*(1+expected/100));
           near('shock leaves pre-mitigation damage unchanged',stats.FireStoredHitMin,spellBase.FireStoredHitMin);
-          results.push({enabled,magnitude,current:stats.CurrentShock??0,mult:stats.FireEffMult});
-        }
-        return results;
-      });
+          return {enabled,magnitude,inc,cap,current:stats.CurrentShock??0,mult:stats.FireEffMult};
+        });
+      }
       // ActorCondition tags must evaluate the enemy, not the player's state.
       // Toggle chilled/frozen independently; both INC modifiers share a bucket.
       await auditCase('chilled and frozen enemy condition matrix',async()=>{
