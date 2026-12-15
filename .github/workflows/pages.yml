@@ -55,7 +55,7 @@ jobs:
       - name: Build bundled Korean stat translations
         run: node scripts/build-ko-stats.mjs
       - name: Audit Korean translation coverage against bundled game text
-        run: node scripts/build-translation-coverage.mjs
+        run: node scripts/build-translation-coverage.mjs --require-complete
       - name: Bundle Korean and English skill keyword notes
         run: node scripts/build-keyword-notes.mjs
       - name: Bundle pinned official GGG passive tree artwork

@@ -29,6 +29,7 @@ function sourceRows(nodes,extra=false) {
       (Array.isArray(node.stat_text) ? node.stat_text : [])
   }));
 }
+// Structural start nodes have no game name; audit only game-provided names.
 const modes={
   passive:sourceRows(original.nodes),
   overrides:sourceRows(original.skillOverrides || {}),
@@ -45,23 +46,30 @@ const report={
 };
 for(const [mode,rows] of Object.entries(modes)) {
   const direct=generated.nodes?.[mode] || {};
-  const coverage=auditTranslationRows(rows,
+  const sourceCoverage=auditTranslationRows(rows,
     row=>direct[row.id]?.name || passiveName(row.name,'ko',catalog),
     (row,index)=>{
       const translated=direct[row.id]?.stats?.[index];
       return translated || passiveStat(simplifyGameText(row.stats[index]),'ko',catalog);
     });
-  const provisionalNames = coverage.untranslatedNames.filter(row=>/[가-힣]/.test(base.fallbackNames?.[row.english] || ''));
+  const provisionalNames = sourceCoverage.untranslatedNames.filter(row=>/[가-힣]/.test(base.fallbackNames?.[row.english] || ''));
   const provisionalNameOccurrences = provisionalNames.reduce((sum,row)=>sum+row.occurrences,0);
+  const effectiveCatalog={...catalog,fallbackNames:base.fallbackNames || {},fallbackStats:base.fallbackStats || {}};
+  const effectiveRows=rows.map(row=>({...row,stats:row.stats.length ? row.stats : direct[row.id]?.externalStats?.en || []}));
+  const coverage=auditTranslationRows(effectiveRows,
+    row=>direct[row.id]?.name || passiveName(row.name,'ko',effectiveCatalog),
+    (row,index)=>direct[row.id]?.externalStats?.ko?.[index] || direct[row.id]?.stats?.[index] || passiveStat(row.stats[index],'ko',effectiveCatalog));
   const raw = mode === 'passive' ? original.nodes : mode === 'atlas' ? atlas.passives : mode === 'genesis' ? genesis.passives : mode === 'overrides' ? original.skillOverrides : {};
   const provenance=describeEffectSources(raw,mode === 'atlas' || mode === 'genesis');
   report.modes[mode]={
     ...coverage,
+    sourceCoverage,
     provisionalNameOccurrences,
     provisionalNames,
-    remainingUntranslatedNames:coverage.untranslatedNames.filter(row=>!/[가-힣]/.test(base.fallbackNames?.[row.english] || '')),
+    externalEffectNodes:Object.values(direct).filter(n=>n.externalStats).length,
+    remainingUntranslatedNames:coverage.untranslatedNames,
     ...provenance,
-    effectTextStatus:coverage.statLines ? 'source-text-measured' :
+    effectTextStatus:coverage.statLines ? 'display-text-measured' :
       provenance.internalKeyNodes ? 'internal-keys-only' : 'no-effect-text',
     statCoveragePercent:coverage.statLines ? coverage.statCoveragePercent : null
   };
@@ -74,3 +82,6 @@ for(const [mode,rows] of Object.entries(modes)) {
 }
 writeFileSync('data/translation-coverage.json',JSON.stringify(report,null,2)+'\n','utf8');
 console.log('[Korean coverage] Unmatched originals saved to data/translation-coverage.json');
+const incomplete=Object.entries(report.modes).filter(([mode,x])=>x.untranslatedNames.length || x.untranslatedStats.length || (x.internalKeyNodes > x.externalEffectNodes));
+for(const [mode,x] of incomplete) console.error('[Korean coverage] Remaining '+mode+': '+JSON.stringify({names:x.untranslatedNames,stats:x.untranslatedStats,unresolvedInternalNodes:x.internalKeyNodes-x.externalEffectNodes}));
+if (process.argv.includes('--require-complete') && incomplete.length) throw Error('Korean localization incomplete: '+incomplete.map(([mode])=>mode).join(', '));

@@ -58,14 +58,14 @@ for (const [type, slug] of [['passive','passive-skill-tree'],['atlas','atlas-ski
       try {
         const [en, ko] = await Promise.all([fetchTree(endpoint + 'us.json'), fetchTree(endpoint + 'kr.json')]);
         if (!Object.keys(en.nodes || {}).length || !Object.keys(ko.nodes || {}).length) continue;
-        pair = {en,ko};
+        pair = {en,ko,version};
         console.log('PoE2DB '+type+' bilingual route: '+version);
         break;
       } catch (error) { console.warn('PoE2DB '+type+' '+version+': '+String(error)); }
     }
     if (!pair) throw Error('No bilingual tree route available');
-    const {en,ko} = pair;
-    poe2db[type] = {en, ko};
+    const {en,ko,version} = pair;
+    poe2db[type] = {en, ko, version};
     const source = type === 'passive' ? Object.values(all.nodes) : type === 'atlas' ? Object.values(atlas.passives) : Object.values(genesis.passives);
     const byId = obj => new Map(Object.values(obj.nodes || {}).map(n => [Number(n.skill ?? n.hash), n]));
     const enMap = byId(en), koMap = byId(ko);
@@ -170,14 +170,15 @@ for (const node of [...Object.values(all.nodes), ...Object.values(all.skillOverr
   if (bilingualNames.get(normalizeEnglish(name))) newNames[name] = bilingualNames.get(normalizeEnglish(name));
   else if (typeof upstream[name] === 'string' && /[가-힣]/.test(upstream[name]) && upstream[name] !== name) newNames[name] = upstream[name];
 }
-const directNodes = {passive:{}, atlas:{}, genesis:{}};
+const directNodes = {passive:{}, overrides:{}, atlas:{}, genesis:{}};
 
 for (const [type, rawNodes] of [
   ['passive', Object.values(all.nodes)],
+  ['overrides', Object.values(all.skillOverrides || {})],
   ['atlas', Object.values(atlas.passives)],
   ['genesis', Object.values(genesis.passives)]
 ]) {
-  const pair = poe2db[type];
+  const pair = poe2db[type === 'overrides' ? 'passive' : type];
   if (!pair) continue;
   const asMap = obj => new Map(Object.values(obj.nodes || {}).map(n => [Number(n.skill ?? n.hash), n]));
   const enNodes = asMap(pair.en), koNodes = asMap(pair.ko);
@@ -187,18 +188,25 @@ for (const [type, rawNodes] of [
     const en = enNodes.get(id), ko = koNodes.get(id);
     if (!en || !ko || en.name !== raw.name) continue;
     const name = typeof ko.name === 'string' && /[가-힣]/.test(ko.name) ? simplify(ko.name) : '';
-    const sourceLines = type === 'passive' ? raw.stats || [] : raw.stat_text || [];
+    const sourceLines = (type === 'passive' || type === 'overrides') ? raw.stats || [] : raw.stat_text || [];
     const enLines = en.stats || [];
     const koLines = ko.stats || [];
-    const sameVersion = sourceLines.length === 0 ||
+    const sameVersion = sourceLines.length > 0 &&
       (sourceLines.length === enLines.length &&
        sourceLines.every((text, i) => normalizeEnglish(text) === normalizeEnglish(enLines[i])));
     const translatedLines = sameVersion && koLines.length === enLines.length
       ? koLines.map(line => /[가-힣]/.test(simplify(line)) ? simplify(line) : null) : [];
     if (name) named++;
     if (translatedLines.some(Boolean)) { statsMatched++; directLines += translatedLines.filter(Boolean).length; }
-    if (name || translatedLines.length) {
+    const internalOnly = (type === 'genesis' || type === 'atlas') && !sourceLines.length && Object.keys(raw.stats || {}).length > 0;
+    // Current 1.0 bilingual tree supplies the actual human-readable text that RePoE omitted.
+    // Require full ID coverage of the source tree, exact English node name and complete bilingual lines.
+    const completeCurrentTree = ['1.0','1.0.0'].includes(pair.version) && rawNodes.every(n=>enNodes.has(Number(n.hash)) && koNodes.has(Number(n.hash)));
+    const externalStats = internalOnly && completeCurrentTree && enLines.length > 0 && enLines.length === koLines.length && koLines.every(s=>/[가-힣]/.test(simplify(s)))
+      ? {en:enLines.map(simplify),ko:koLines.map(simplify),source:'PoE2DB '+pair.version,richStats:{en:enLines,ko:koLines}} : null;
+    if (name || translatedLines.length || externalStats) {
       const entry = {name, stats:translatedLines};
+      if (externalStats) entry.externalStats = externalStats;
       // Retain clickable in-game keyword IDs without changing display text.
       if (sameVersion && enLines.length === koLines.length && [...enLines, ...koLines].some(line => line.includes('['))) {
         entry.richStats = {
@@ -209,6 +217,7 @@ for (const [type, rawNodes] of [
       directNodes[type][id] = entry;
     }
   }
+  console.log('PoE2DB external readable effects '+type+': '+Object.values(directNodes[type]).filter(n=>n.externalStats).length);
   console.log('PoE2DB verified ' + type + ': translated names ' + named + '/' + rawNodes.length + ', translated node effects ' + statsMatched + '/' + rawNodes.length + ', lines=' + directLines);
 }
 writeFileSync('data/ko-stats.json', JSON.stringify({source, stats, names:newNames, nodes:directNodes}));

@@ -22,7 +22,7 @@ export function buildExtraTree(raw, id) {
     const stats = (hasText ? value.stat_text : rawInternal.map(([k, v]) => `${k}: ${v}`))
       .map(s => String(s).replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2'));
     nodes.set(hash, {
-      id: hash, skill: hash, name: value.name || value.id || `#${hash}`,
+      id: hash, skill: hash, name: value.name || '',
       stats, statsSource, x: item.group.x + Math.sin(radians) * radius,
       y: item.group.y - Math.cos(radians) * radius,
       category: value.is_keystone ? 'keystone' : value.is_notable ? 'notable' : value.is_jewel_socket ? 'socket' : raw.roots.includes(hash) ? 'start' : 'normal',

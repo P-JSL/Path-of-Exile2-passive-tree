@@ -62,7 +62,7 @@ async function loadTranslations() {
   const generated = responses[2].status === 'fulfilled' ? responses[2].value : {};
   pobKoCatalog = responses[3].status === 'fulfilled' ? responses[3].value : {};
   // Existing verified game names win over fallback dictionaries.
-  localeCatalog = { names: { ...(generated.names || {}), ...(extended.names || {}), ...(base.names || {}) }, stats: { ...(extended.names || {}), ...(generated.stats || {}), ...(base.stats || {}) }, nodes: generated.nodes || {}, fallbackNames: base.fallbackNames || {} };
+  localeCatalog = { names: { ...(generated.names || {}), ...(extended.names || {}), ...(base.names || {}) }, stats: { ...(extended.names || {}), ...(generated.stats || {}), ...(base.stats || {}) }, nodes: generated.nodes || {}, fallbackNames: base.fallbackNames || {}, fallbackStats: base.fallbackStats || {} };
   searchCache = null;
   if (responses.every(r => r.status === 'rejected')) console.warn('Korean language files were unavailable.', responses.map(r => r.reason));
   if (tree && renderer) {
@@ -94,10 +94,14 @@ let searchResults = [], searchIndex = -1, searchTimer = null;
 let lastSceneViewKey = null;
 let toastTimeout;
 const t = (key, values = {}) => tr(key, state.language, values);
+function directLocaleNode(item, mode = state.mode) {
+  if (!item || typeof item !== 'object') return null;
+  const kind = item.overrideSkillId != null ? 'overrides' : mode === 'ascendancy' ? 'passive' : mode;
+  return localeCatalog.nodes?.[kind]?.[item.overrideSkillId ?? item.id];
+}
 function localName(item, mode = state.mode) {
   const source = typeof item === 'string' ? item : item?.name;
-  const kind = mode === 'ascendancy' ? 'passive' : mode;
-  const direct = typeof item === 'object' && item !== null ? localeCatalog.nodes?.[kind]?.[item.overrideSkillId ?? item.id]?.name : null;
+  const direct = directLocaleNode(item,mode)?.name;
   return state.language === 'ko' && direct ? direct : passiveName(source, state.language, localeCatalog);
 }
 const localStat = line => passiveStat(line, state.language, localeCatalog);
@@ -109,16 +113,12 @@ function localizedStats(n, mode = state.mode) {
   const raw = n?.stats || [];
   // Machine keys are preserved byte-for-byte; an ID or text-dictionary hit
   // cannot convert opaque Genesis data into a verified game tooltip.
-  if (n?.statsSource === 'internalKeys') return raw;
+  if (n?.statsSource === 'internalKeys') return directLocaleNode(n,mode)?.externalStats?.[state.language] || raw;
   if (n?.statsSource === 'none') return [];
-  const kind = mode === 'ascendancy' ? 'passive' : mode;
-  // Do not apply a PoE2DB text translation to opaque RePoE internal stat keys.
-  // An ID match alone does not prove identical modifier semantics or version.
-  const direct = state.language === 'ko' && n.statsSource !== 'internalKeys'
-    ? localeCatalog.nodes?.[kind]?.[n.overrideSkillId ?? n.id]?.stats : null;
-  if (direct?.length) return direct.map((line, index) => {
+  const direct = state.language === 'ko' ? directLocaleNode(n,mode)?.stats : null;
+  if (direct?.length === raw.length && raw.length) return raw.map((original, index) => {
     const chosen = mode === 'passive' ? selectedAttributeStat(raw[index], attributeSelection(n.id), state.language) : null;
-    return chosen || line || localStat(raw[index]);
+    return chosen || direct[index] || localStat(original);
   });
   return raw.map(line => (mode === 'passive' ? selectedAttributeStat(line, attributeSelection(n.id), state.language) : null) || localStat(line));
 }
@@ -178,8 +178,8 @@ function appendSkillDescription(container, visible, markup) {
   }
 }
 function keywordMarkupForNode(node, index) {
-  const mode = state.mode === 'ascendancy' ? 'passive' : state.mode;
-  return localeCatalog.nodes?.[mode]?.[node.id]?.richStats?.[state.language]?.[index]
+  const entry = directLocaleNode(node);
+  return entry?.externalStats?.richStats?.[state.language]?.[index] || entry?.richStats?.[state.language]?.[index]
     || node.stats?.[index] || null;
 }
 function applyLanguageText() {
@@ -604,7 +604,7 @@ function showDetail(n) {
   $('detail-name').textContent = localName(n) || t('noName');
   $('detail-stats').replaceChildren();
   $('stat-source-notice').hidden = n.statsSource !== 'internalKeys';
-  $('stat-source-notice').textContent = n.statsSource === 'internalKeys' ? t('internalStatWarning') : '';
+  $('stat-source-notice').textContent = n.statsSource === 'internalKeys' ? t(directLocaleNode(n)?.externalStats ? 'externalStatNotice' : 'internalStatWarning') : '';
   const translatedLines = localizedStats(n);
   const displayLines = translatedLines.length ? translatedLines : [t('noStats')];
   displayLines.forEach((line, index) => {

@@ -18,13 +18,14 @@ const STRINGS = {
     pobIncompatible:'전직이 다른 노드 {count}개는 배분에서 제외했습니다.',
     pobReadOnly:'스킬·장비·설정은 PoB2 원본 기준으로 표시합니다. PoB 계산 엔진 및 무기 세트별 실제 배분 제약은 실행하지 않습니다. 골드색=W1, 보라색=W2이며, 사이트의 수정 내용은 원본 코드에 적용되지 않습니다.',
     pobSkills:'스킬 및 젬',pobItems:'장비',pobJewels:'패시브 주얼',pobNoJewels:'장착된 주얼이 없습니다.',pobConfig:'설정',pobStats:'PoB 계산 스냅샷',pobNotes:'빌드 메모',
+    externalStatNotice:'1.0 한·영 패시브 원문(PoE2DB)으로 보완한 효과입니다. 원본 내부 속성 키는 변경하지 않았습니다.',
     internalStatWarning:'이 노드는 사람이 읽는 게임 내 효과 문구가 아닌 원본 데이터의 내부 키와 수치만 제공합니다. 아래 항목을 게임 내 효과나 검증된 번역으로 해석하지 마세요.',pobProfileGearSetLabel:'장비 구성',pobProfileSkillSetLabel:'스킬 구성',pobProfileSetWarning:'원본 구성만 선택해 표시합니다. PoB 능력치 스냅샷은 다시 계산하지 않습니다.',pobSocketedJewelDetail:'PoB 원본 장착 주얼',pobWeaponView:'PoB 무기 세트',pobWeaponAll:'전체 빌드 · 편집',pobWeaponOne:'무기 세트 1 · 보기',pobWeaponTwo:'무기 세트 2 · 보기',
     pobWeaponCount:'표시 {count}개',pobWeaponReadOnly:'무기 세트 미리보기',pobWeaponReadOnlyHelp:'무기 세트 1·2는 PoB 원본 기준 읽기 전용입니다. 전체 빌드로 돌아가면 계획을 편집할 수 있습니다.',
     pobWeaponInconsistent:'원본 PoB 무기 세트 지정이 충돌합니다(중복 {overlap}, 미등록 {orphan}). 원본을 검증하세요.',
     pobOriginalCopied:'원본 PoB2 코드를 복사했습니다.',pobDeleteConfirm:'원본 PoB2 코드를 삭제할까요? (패시브 계획은 현재 페이지에서만 유지)',
     pobNoGear:'장착된 장비 정보가 없습니다.',pobNoSkills:'등록된 스킬 정보가 없습니다.',pobNoConfig:'등록된 설정 정보가 없습니다.',
     pobVersionWarning:'원본 빌드 트리 버전 {version} / 현재 사이트 데이터 {local}. 노드 ID와 배분 결과를 확인하세요.',
-    displayOptions:'언어 및 표시',importOptions:'PoB2 빌드 가져오기',planOptions:'포인트 · 저장 · 공유',searchPrevious:'이전 검색 결과',searchNext:'다음 검색 결과',searchNavigate:'검색 결과 {index}/{total}',searchNoResult:'검색 결과 없음',previewRoute:'경로 미리보기 · 노드 {nodes}개 / 추가 {points}포인트',previewAllocated:'현재 배분된 패시브입니다.',settings:'빌드 설정',tabNav:'트리 유형',mainAria:'패시브 트리 지도',version:'PoE2 1.0 Preview · GGG 공식 데이터',docTitle:'Exile Tree | PoE2 패시브 트리',language:'언어',languageHint:'출처 기반 한국어 명칭을 우선 사용합니다. 미등록 명칭은 임시 번역으로 표시하며, 확인되지 않은 효과는 원문을 유지합니다.',
+    displayOptions:'언어 및 표시',importOptions:'PoB2 빌드 가져오기',planOptions:'포인트 · 저장 · 공유',searchPrevious:'이전 검색 결과',searchNext:'다음 검색 결과',searchNavigate:'검색 결과 {index}/{total}',searchNoResult:'검색 결과 없음',previewRoute:'경로 미리보기 · 노드 {nodes}개 / 추가 {points}포인트',previewAllocated:'현재 배분된 패시브입니다.',settings:'빌드 설정',tabNav:'트리 유형',mainAria:'패시브 트리 지도',version:'PoE2 1.0 Preview · GGG 공식 데이터',docTitle:'Exile Tree | PoE2 패시브 트리',language:'언어',languageHint:'출처 기반 한국어 명칭을 우선 사용합니다. 미등록 명칭 및 효과는 별도 임시 번역으로 보완합니다. 원본 수치와 영문은 유지합니다.',
     tabPassive:'일반 패시브',tabAscendancy:'전직 트리',tabAtlas:'아틀라스',tabGenesis:'제네시스',
     class:'기본 직업',ascendancy:'전직 직업',search:'패시브 검색',searchPlaceholder:'노드 이름 또는 효과 검색',
     searchHint:'선택한 트리에서 노드 이름과 효과를 검색합니다.',searchClear:'검색어 지우기',
@@ -103,13 +104,14 @@ const STRINGS = {
     pobIncompatible:'{count} passives belong to another Ascendancy and were excluded.',
     pobReadOnly:'Skills, gear and configuration show the original PoB2 data. The PoB calculation engine and weapon-set allocation constraints are not executed. Gold=W1, violet=W2; edits here do not change the original code.',
     pobSkills:'Skills and gems',pobItems:'Equipment',pobJewels:'Socketed passive jewels',pobNoJewels:'No socketed jewels.',pobConfig:'Configuration',pobStats:'PoB calculation snapshot',pobNotes:'Build notes',
+    externalStatNotice:'Effect text supplied by the 1.0 bilingual PoE2DB tree. Original internal modifier keys are unchanged.',
     internalStatWarning:'This node has only internal game-data keys and numeric values, not human-readable game effect text. Do not treat the entries below as verified gameplay effects or translations.',pobProfileGearSetLabel:'Equipment set',pobProfileSkillSetLabel:'Skill set',pobProfileSetWarning:'This selects original saved sets for display only. The PoB stat snapshot is not recalculated.',pobSocketedJewelDetail:'Socketed jewel (original PoB)',pobWeaponView:'PoB weapon set',pobWeaponAll:'All allocations · Edit',pobWeaponOne:'Weapon set 1 · View',pobWeaponTwo:'Weapon set 2 · View',
     pobWeaponCount:'{count} shown',pobWeaponReadOnly:'Weapon-set preview',pobWeaponReadOnlyHelp:'Weapon sets 1 and 2 are read-only views of the original PoB. Switch to All to edit the planner.',
     pobWeaponInconsistent:'Inconsistent PoB weapon-set assignment (overlaps {overlap}, missing {orphan}). Verify source.',
     pobOriginalCopied:'Original PoB2 code copied.',pobDeleteConfirm:'Delete the original PoB2 code? (Keep passive allocations for this page only)',
     pobNoGear:'No equipped items.',pobNoSkills:'No skill groups.',pobNoConfig:'No configuration inputs.',
     pobVersionWarning:'PoB tree version {version} / local tree {local}. Verify passive IDs and allocations.',
-    displayOptions:'Language & display',importOptions:'Import PoB2 build',planOptions:'Points · Save · Share',searchPrevious:'Previous result',searchNext:'Next result',searchNavigate:'Match {index}/{total}',searchNoResult:'No matches found',previewRoute:'Path preview · {nodes} nodes / {points} extra points',previewAllocated:'This passive is already allocated.',settings:'BUILD CONFIGURATION',tabNav:'Tree views',mainAria:'Passive skill tree map',version:'PoE2 1.0 Preview · GGG export',docTitle:'Exile Tree | PoE2 Passive Tree',language:'Language',languageHint:'Source-backed Korean names take priority over provisional name translations; unverified effects retain the original English.',
+    displayOptions:'Language & display',importOptions:'Import PoB2 build',planOptions:'Points · Save · Share',searchPrevious:'Previous result',searchNext:'Next result',searchNavigate:'Match {index}/{total}',searchNoResult:'No matches found',previewRoute:'Path preview · {nodes} nodes / {points} extra points',previewAllocated:'This passive is already allocated.',settings:'BUILD CONFIGURATION',tabNav:'Tree views',mainAria:'Passive skill tree map',version:'PoE2 1.0 Preview · GGG export',docTitle:'Exile Tree | PoE2 Passive Tree',language:'Language',languageHint:'Source-backed Korean text takes priority over provisional exact-string translations. Original values and English text are preserved.',
     tabPassive:'Passive tree',tabAscendancy:'Ascendancy tree',tabAtlas:'Atlas',tabGenesis:'Genesis',
     class:'Base class',ascendancy:'Ascendancy',search:'Search passives',searchPlaceholder:'Search names or effects',
     searchHint:'Search node names and effects in this tree.',searchClear:'Clear search',
@@ -214,14 +216,14 @@ const STAT_TARGETS = {
 };
 export function passiveName(name, language = DEFAULT_LANGUAGE, catalog = {}) {
   if (language === 'en' || !name) return name || '';
-  return catalog.names?.[name] || DIRECT_NAMES[name] || catalog.fallbackNames?.[name] || name;
+  return [catalog.names?.[name], DIRECT_NAMES[name], catalog.fallbackNames?.[name]].find(s=>typeof s==='string' && /[가-힣]/.test(s)) || name;
 }
 export function passiveStat(line, language = DEFAULT_LANGUAGE, catalog = {}) {
   if (language === 'en' || !line) return line || '';
-  if (catalog.stats?.[line]) return catalog.stats[line];
+  if (/[가-힣]/.test(catalog.stats?.[line] || '')) return catalog.stats[line];
   // In-game square-bracket links are display markup, not part of translation keys.
   const plain = line.replace(/\[[^|\]]*\|([^\]]+)\]/g, '$1').replace(/\[([^\]]+)\]/g, '$1');
-  if (plain !== line && catalog.stats?.[plain]) return catalog.stats[plain];
+  if (plain !== line && /[가-힣]/.test(catalog.stats?.[plain] || '')) return catalog.stats[plain];
   if (plain !== line) {
     const translated = passiveStat(plain, language, catalog);
     if (translated !== plain) return translated;
@@ -252,6 +254,7 @@ export function passiveStat(line, language = DEFAULT_LANGUAGE, catalog = {}) {
   if (match) return '받은 피해의 ' + match[1] + '%를 생명력으로 회생';
   match = /^(\d+)% increased Damage with (One|Two) Handed Weapons$/.exec(line);
   if (match) return (match[2] === 'One' ? '한손' : '양손') + ' 무기로 주는 피해 ' + match[1] + '% 증가';
-  // Exact English source is more trustworthy than an approximate translation.
-  return line;
+  // Provisional exact-string translation is used only after source-backed terms.
+  const key=plain.replace(/\s+/g,' ').trim();
+  return catalog.fallbackStats?.[key] || line;
 }

@@ -26,3 +26,12 @@ test('provisional Korean names never override source-backed names or English mod
   assert.equal(passiveName('Unknown node','ko',catalog),'한국어 임시 명칭');
   assert.equal(passiveName('Unknown node','en',catalog),'Unknown node');
 });
+
+
+test('provisional exact effects preserve numbers and English mode',()=>{
+  const catalog={fallbackStats:{'50% chance to Pierce an Enemy':'50% 확률로 적 관통'},stats:{'50% chance to Pierce an Enemy':'적 관통 확률 50%'}};
+  assert.equal(passiveStat('50% chance to Pierce an Enemy','ko',catalog),'적 관통 확률 50%');
+  assert.equal(passiveStat('50% chance to [Pierce] an Enemy','ko',{fallbackStats:catalog.fallbackStats}),'50% 확률로 적 관통');
+  assert.equal(passiveStat('50% chance to Pierce an Enemy','en',catalog),'50% chance to Pierce an Enemy');
+  assert.equal(passiveName('SIX','ko',{names:{SIX:'SIX'},fallbackNames:{SIX:'식스'}}),'식스');
+});

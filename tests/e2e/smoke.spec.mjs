@@ -212,7 +212,7 @@ test('compressed URL-safe PoB2 share codes decode in desktop and touch WebKit', 
   expect(errors).toEqual([]);
 });
 
-test('Genesis shows an internal-modifier warning instead of claiming verified effects', async ({page, isMobile}) => {
+test('Genesis shows bilingual effects when the generated catalog is available', async ({page, isMobile}) => {
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto('/');
@@ -227,8 +227,16 @@ test('Genesis shows an internal-modifier warning instead of claiming verified ef
   if (isMobile) await page.locator('#mobile-details').click();
   const warning=page.locator('#stat-source-notice');
   await expect(warning).toBeVisible();
-  await expect(warning).toContainText(/내부 키|internal game-data keys/);
-  await expect(page.locator('#detail-stats')).toContainText('brequel_reward_stalking_belt_chance_%: 5');
+  const catalog=await page.evaluate(async()=>{try { const r=await fetch('./data/ko-stats.json'); return r.ok ? await r.json() : null; } catch {return null;} });
+  const entry=catalog?.nodes?.genesis?.[166]?.externalStats;
+  if(entry){
+    await expect(warning).toContainText(/PoE2DB/);
+    await expect(page.locator('#detail-stats')).toContainText(/5%/);
+    await expect(page.locator('#detail-stats')).not.toContainText('brequel_reward_stalking_belt_chance_%');
+  } else {
+    await expect(warning).toContainText(/내부 키|internal game-data keys/);
+    await expect(page.locator('#detail-stats')).toContainText('brequel_reward_stalking_belt_chance_%: 5');
+  }
   expect(errors).toEqual([]);
 });
 
