@@ -187,3 +187,22 @@ test('native offence calculations preserve precise operands and dynamic damage k
   assert.equal(localizePobMetric('ColdFutureUnrecognized'),'ColdFutureUnrecognized');
   assert.equal(localizePobMetric('MainHand.ColdStoredCritAvg','en'),'MainHand.ColdStoredCritAvg');
 });
+
+test('localization audit counts unique displayed targets without masking partial namespaces or formulas',async()=>{
+  const {auditCalculationLocalization}=await import('../assets/pob-localize.js');
+  const raw={values:{Life:0,'MainHand.FutureMetric':2,FutureMetric:3,FullDPS:4},nonFinite:{Mana:'Infinity'},skill:{name:'Spark',info:'x 1.25 (unknown future annotation)'}};
+  const details={entries:{Life:{1:'= 12.34',2:'x 1.25 (increased/reduced)',3:'x 1.25 (increased/reduced)',4:'x 1.25 (unknown future annotation)',slots:[{base:7,total:'7.00',source:'Tree'}],footer:'Unknown footer'}}};
+  const original=JSON.stringify({raw,details});
+  const result=auditCalculationLocalization(raw,details,d);
+  assert.deepEqual([result.main.total,result.main.translated,result.main.partial,result.main.untranslated,result.main.neutral],[7,4,1,2,0]);
+  assert.equal(result.main.coverage,4/7*100);
+  assert(result.main.missing.some(row=>row.source==='MainHand.FutureMetric'&&row.state==='partial'));
+  assert(result.calcs.neutral>0);
+  assert(result.calcs.missing.some(row=>row.source==='Unknown footer'));
+  assert.equal(result.calcs.missing.filter(row=>row.source==='x 1.25 (unknown future annotation)').length,1);
+  assert.equal(JSON.stringify({raw,details}),original);
+  assert.deepEqual(auditCalculationLocalization(null,null,d),{main:null,calcs:null});
+  const duplicate=auditCalculationLocalization(null,{entries:{Life:['Unknown','Unknown']}},d).calcs;
+  assert.equal(duplicate.missing[0].occurrences,2);
+  assert.equal(duplicate.targets,2);
+});

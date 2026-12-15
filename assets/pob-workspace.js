@@ -1,6 +1,6 @@
 import {decodePobCode,parsePobXml} from './pob-import.js';
 import {getItemRaw,setItemRaw} from './pob-item-xml.js';
-import {localizePobMetric,localizeCalculatedMetric,localizePobName,formatPobValue,localizeBreakdownText,breakdownArray,breakdownTables} from './pob-localize.js';
+import {localizePobMetric,localizeCalculatedMetric,localizePobName,formatPobValue,localizeBreakdownText,breakdownArray,breakdownTables,auditCalculationLocalization} from './pob-localize.js';
 import {BRIDGE as PIN,POB,ENGINE_BASE as base} from './pob-live.js';
 
 const $=id=>document.getElementById(id);
@@ -224,7 +224,7 @@ async function refresh(){
   $('main-skill').value=String(skills.mainSocketGroup);
   $('full-dps').replaceChildren(...(Array.isArray(skills.skills)?skills.skills:[]).map(s=>el('p',name(s.name)+' · '+formatPobValue(String(s.dps),'ko')+' DPS × '+s.count)));
   renderEditors();renderConfig(config);$('workspace').hidden=false;setDirty(false);
-  renderRawOutput();
+  renderRawOutput();renderLocalizationAudit();
   status('PoB2 계산 완료'+configError);
 }
 
@@ -234,6 +234,20 @@ function clearCalculationDetails(){
   $('calc-raw-values').replaceChildren();$('calc-detail-entries').replaceChildren();
   $('calc-detail-status').textContent='상세 계산 근거를 조회하세요.';
   $('calc-detail-actor').value='player';
+  renderLocalizationAudit();
+}
+function renderLocalizationAudit(){
+  const report=auditCalculationLocalization(rawOutput,calculationDetails,dictionary);
+  for(const [scope,data] of Object.entries(report)){
+    const summary=$('calc-audit-'+scope),missing=$('calc-audit-'+scope+'-missing');
+    if(!data){
+      summary.textContent=scope==='main'?'MAIN 계산 후 집계':'CALCS 상세 조회 후 집계';
+      delete summary.dataset.auditCounts;missing.textContent='';continue;
+    }
+    summary.dataset.auditCounts=JSON.stringify({total:data.total,targets:data.targets,translated:data.translated,partial:data.partial,untranslated:data.untranslated,neutral:data.neutral,coverage:data.coverage});
+    summary.textContent=scope.toUpperCase()+' · '+(data.coverage===null?'번역 대상 없음':data.coverage.toFixed(2)+'%')+' · 번역 '+data.translated+' / 대상 '+data.targets+' · 부분 '+data.partial+' · 미번역 '+data.untranslated+' · 중립 '+data.neutral;
+    missing.textContent=data.missing.length?data.missing.map(row=>'['+(row.state==='partial'?'부분':'미번역')+' / '+row.kind+' / '+row.context+'] '+row.source+' → '+row.label+' (출현 '+row.occurrences+'회)').join('\n'):'검출된 누락 없음';
+  }
 }
 function renderRawOutput(){
   const target=$('calc-raw-values');
@@ -376,18 +390,18 @@ $('calc-detail-search').oninput=renderCalculationDetails;
 $('calc-detail-load').onclick=async()=>{
   if(busy||dirty||!ready)return;
   setBusy(true);
-  $('calc-detail-entries').replaceChildren();calculationDetails=null;
+  $('calc-detail-entries').replaceChildren();calculationDetails=null;renderLocalizationAudit();
   $('calc-detail-status').textContent='원본 계산 근거 조회 중…';
   try{
     const result=(await request('getCalculationDetails',{actor:$('calc-detail-actor').value})).data;
     if(!result?.entries||!Object.keys(result.entries).length)throw Error('상세 계산 근거 없음');
-    calculationDetails=result;renderCalculationDetails();
+    calculationDetails=result;renderCalculationDetails();renderLocalizationAudit();
   }catch(e){$('calc-detail-status').textContent='상세 계산 조회 실패: '+(e.message.includes('minion not available')?'현재 계산 환경에 소환수가 없습니다.':e.message);}
   finally{setBusy(false);}
 };
 
 async function loadXml(xml){
-  parse(xml);await boot();status('PoB2 빌드 계산 중…');
+  parse(xml);await boot();await dictionaryReady;status('PoB2 빌드 계산 중…');
   await request('loadBuild',{xml});await refresh();
 }
 $('load').onclick=()=>action(async()=>loadXml(await decodePobCode($('source').value)));
@@ -424,6 +438,6 @@ $('reset').onclick=()=>{
   for(const id of ['metrics','skill-stats','full-dps','items','gems','config','main-skill','spec','item-set','skill-set'])$(id).replaceChildren();
   $('workspace').hidden=true;setDirty(false);status('작업 빌드를 초기화했습니다. 기존 패시브 트리 원본은 유지됩니다.');
 };
-fetch(new URL('../data/pob-ko.json',import.meta.url)).then(r=>r.ok?r.json():{}).then(d=>{dictionary=d;}).catch(()=>{});
+const dictionaryReady=fetch(new URL('../data/pob-ko.json',import.meta.url)).then(r=>r.ok?r.json():{}).then(d=>{dictionary=d;}).catch(()=>{});
 window.addEventListener('pagehide',closeEngine);
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});

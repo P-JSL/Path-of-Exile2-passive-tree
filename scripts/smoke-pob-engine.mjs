@@ -145,11 +145,24 @@ try{
       assert(await page.locator('#metrics [title="Life"]').count()>0,'Missing real Life output');
       assert(await page.locator('#calc-raw-values th[title="Life"]').count()>0,'Missing raw MAIN Life');
       assert(await page.locator('#calc-raw-values th').count()>50,'Raw output is unexpectedly limited');
+      const auditCounts=async scope=>JSON.parse(await page.locator('#calc-audit-'+scope).getAttribute('data-audit-counts'));
+      const mainAudit=await auditCounts('main');
+      assert(mainAudit.total>=await page.locator('#calc-raw-values th').count(),name+': MAIN audit lost original keys');
+      assert.equal(mainAudit.targets,mainAudit.translated+mainAudit.partial+mainAudit.untranslated);
+      assert.equal(mainAudit.total,mainAudit.targets+mainAudit.neutral);
+      assert.equal(await page.locator('#calc-audit-calcs').getAttribute('data-audit-counts'),null);
+      console.log(name+': MAIN localization audit '+JSON.stringify(mainAudit));
       await page.locator('#calc-detail-load').click();
       await page.waitForFunction(()=>!document.querySelector('#calc-detail-load').disabled,null,{timeout:90000});
       const detailStatus=await page.locator('#calc-detail-status').innerText();
       assert.match(detailStatus,/^CALCS /,name+': '+detailStatus);
       assert(await page.locator('#calc-detail-entries details').count()>0,'No actual CALCS breakdown');
+      const calcsAudit=await auditCounts('calcs');
+      assert(calcsAudit.total>=await page.locator('#calc-detail-entries details').count(),name+': CALCS audit lost original keys');
+      assert.equal(calcsAudit.targets,calcsAudit.translated+calcsAudit.partial+calcsAudit.untranslated);
+      assert.equal(calcsAudit.total,calcsAudit.targets+calcsAudit.neutral);
+      assert.equal(await page.locator('#calc-detail-entries pre').count(),0,name+': audit forced eager breakdown rendering');
+      console.log(name+': CALCS localization audit '+JSON.stringify(calcsAudit));
       // Native details toggle is asynchronous. Wait for the actual lazy-rendered
       // breakdown rather than counting DOM nodes immediately after clicking.
       // Life is a concrete original PoB CALCS breakdown with a slots table.

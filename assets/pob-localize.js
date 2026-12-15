@@ -713,3 +713,65 @@ export function breakdownTables(value){
   add('출처별 계산',value.slots,columns([['Base','base'],['Inc/red','inc'],['More/less','more'],['Total','total'],['Source','source'],['Name','sourceName']]));
   return result;
 }
+
+
+// Audit only the strings actually exposed by MAIN and the readable CALCS
+// renderer. Raw XML/JSON, technical keys printed separately, and omitted
+// native data are not translation targets. This is a lexical coverage
+// diagnostic, not proof of semantic translation quality or game-wide coverage.
+const auditTechnicalTokens=new Set(['DPS','EHP','PvP','MAIN','CALCS','MCM','MoM','ES','HP','DoT','ID','NaN','Infinity','x','s','m','ms','min','max','sqrt']);
+function auditState(label){
+  const words=String(label).replace(/\b\d+(?:\.\d+)?[eE][+-]?\d+\b/g,'').match(/[A-Za-z]+/g)||[];
+  const english=words.some(word=>!auditTechnicalTokens.has(word));
+  const korean=/[가-힣]/.test(label);
+  return english?(korean?'partial':'untranslated'):korean?'translated':'neutral';
+}
+export function auditCalculationLocalization(raw,details,dict={}){
+  function scope(){
+    const entries=new Map();
+    function add(kind,source,context,translate){
+      if(typeof source!=='string'||!source.trim())return;
+      const key=kind+'\0'+source;
+      const existing=entries.get(key);
+      if(existing){existing.occurrences++;return;}
+      const label=translate(source);
+      entries.set(key,{kind,source,label,context,state:auditState(label),occurrences:1});
+    }
+    const metric=(key,context)=>add('metric',key,context,s=>localizePobMetric(s,'ko',dict));
+    const line=(value,context)=>add('text',value,context,s=>localizeBreakdownText(s,dict));
+    const name=(value,context)=>add('name',value,context,s=>localizePobName(s,'ko',dict));
+    function finish(){
+      const counts={translated:0,partial:0,untranslated:0,neutral:0};
+      const missing=[];
+      for(const row of entries.values()){
+        counts[row.state]++;
+        if(row.state==='partial'||row.state==='untranslated')missing.push(row);
+      }
+      const targets=counts.translated+counts.partial+counts.untranslated;
+      return {total:entries.size,targets,...counts,coverage:targets?counts.translated/targets*100:null,missing};
+    }
+    return {metric,line,name,finish};
+  }
+  const main=scope(),calcs=scope();
+  for(const key of Object.keys({...raw?.values,...raw?.nonFinite}))main.metric(key,'MAIN');
+  main.name(raw?.skill?.name,'MAIN skill');
+  for(const message of [raw?.skill?.info,raw?.skill?.info2])main.line(message,'MAIN skill');
+  for(const socket of breakdownArray(raw?.grantedSockets))main.name(socket.name,'granted socket');
+  for(const node of breakdownArray(raw?.conqueredKeystones)){
+    main.name(node.originalName,'original keystone');main.name(node.currentName,'conquered keystone');
+    for(const stat of breakdownArray(node.stats))main.line(stat,'conquered keystone');
+  }
+  for(const [key,entry] of Object.entries(details?.entries||{})){
+    calcs.metric(key,key);
+    for(const value of breakdownArray(entry))calcs.line(value,key);
+    for(const table of breakdownTables(entry)){
+      calcs.line(table.label,key);
+      for(const column of table.columns)calcs.line(column.label||column.key,key);
+      for(const row of table.rows)for(const column of table.columns){
+        calcs.line(row?.[column.key]??(column.key==='sourceName'?row?.item?.name:undefined),key);
+      }
+    }
+    calcs.line(entry?.footer,key);
+  }
+  return {main:raw?main.finish():null,calcs:details?calcs.finish():null};
+}
