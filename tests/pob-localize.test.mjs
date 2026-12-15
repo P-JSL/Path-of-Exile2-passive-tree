@@ -163,7 +163,7 @@ test('native offence calculations preserve precise operands and dynamic damage k
   const cases=[
     ['x 1.25 ^8(added damage multiplier)','x 1.25 (추가 피해 배율)'],
     ['x 0.75 ^8(25% converted to other damage types)','x 0.75 (다른 피해 유형으로 25% 전환)'],
-    ['+ 100 to 200 ^8(damage gained from other damage types)','+ 100 to 200 (다른 피해 유형에서 추가 획득한 피해)'],
+    ['+ 100 to 200 ^8(damage gained from other damage types)','+ 100 ~ 200 (다른 피해 유형에서 추가 획득한 피해)'],
     ['Crit is overcapped by 12.50% (50% increased Critical Hit Chance)','치명타 확률 상한 12.50% 초과 (치명타 확률 50% 증가)'],
     ['Chance on Crit: 100%','치명타 시 확률: 100%'],
     ['(1/3) x 20 + (2/3) x 40 = 33.3 ^8(average from crits)','(1/3) x 20 + (2/3) x 40 = 33.3 (치명타 평균 피해)'],
@@ -224,4 +224,21 @@ test('gain as extra and conversion remain distinct; configuration labels use nat
   assert.equal(localizePobItemLine('25% of Physical Damage Converted to Cold Damage'),'물리 피해의 25%를 냉기 피해로 전환');
   assert.equal(localizeConfigLabel('conditionKilledRecently','Have you Killed Recently?'),'최근 적을 처치했습니까?');
   assert.equal(localizeConfigLabel('futureCondition','Unknown Condition'),'Unknown Condition');
+});
+
+
+test('localized damage ranges retain signs, precision, and source arithmetic',async()=>{
+  const {localizeBreakdownText}=await import('../assets/pob-localize.js');
+  const cases=[
+    ['+ 100 to 200 ^8(damage gained from other damage types)','+ 100 ~ 200 (다른 피해 유형에서 추가 획득한 피해)'],
+    ['66.25 to 99.75 ^8(damage from skill)','66.25 ~ 99.75 (스킬 피해)'],
+    ['0 to 0 ^8(total damage)','0 ~ 0 (총 피해)'],
+    ['= 66.0 to 99.0','= 66.0 ~ 99.0'],
+    ['x 1.234567 ^8(unknown offence annotation)','x 1.234567 (unknown offence annotation)']
+  ];
+  for(const [source,expected] of cases){
+    const actual=localizeBreakdownText(source);
+    assert.equal(actual,expected,source);
+    assert.deepEqual(actual.match(/\\d+(?:\\.\\d+)?/g),source.replace(/\\^x[0-9a-f]{6}|\\^[0-9]/gi,'').match(/\\d+(?:\\.\\d+)?/g),source);
+  }
 });
