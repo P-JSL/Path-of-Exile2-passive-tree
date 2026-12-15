@@ -394,6 +394,49 @@ try{
       near('PhysicalMinBase',converted.PhysicalMinBase,2);
       near('ColdSummedMinBase',converted.ColdSummedMinBase,0.5);
       console.log(name+': upstream fractional damage conversion passed');
+      // Synthetic parser fixture, not a claim about legal rare item rolls.
+      const gainMod='Gain 6% of Elemental Damage as Extra Lightning Damage';
+      const conditionalWand='Rarity: RARE\nConditional Gain Test\nAttuned Wand\nImplicits: 0\n'+gainMod+" if you've Killed Recently";
+      const conditionalXml=itemXml([[1,conditionalWand]],[['Weapon 1',1]],'<Config activeConfigSet="1"><ConfigSet id="1"><Input name="conditionKilledRecently" boolean="false"/></ConfigSet></Config>');
+      const conditionalOff=await loadRegression(conditionalXml);
+      const gainRate=async(from,to)=>page.locator('#calc-skill-info [data-damage-from="'+from+'"][data-damage-to="'+to+'"]').evaluateAll(nodes=>nodes.reduce((sum,n)=>sum+Number(n.dataset.gainPercent),0));
+      const offGain=await gainRate('Fire','Lightning');
+      const toggleKill=async checked=>{
+        await page.locator('#config-search').fill('conditionKilledRecently');
+        if(!await page.locator('#config input[data-config-var="conditionKilledRecently"]').count())await page.locator('#config-show-conditional').check();
+        await page.locator('#config input[data-config-var="conditionKilledRecently"]').setChecked(checked);
+        await page.waitForFunction(()=>!document.querySelector('#load').disabled&&(document.querySelector('#status').dataset.error==='true'||document.querySelector('#status').textContent.startsWith('PoB2 계산 완료')),null,{timeout:180000});
+        assert.match(await page.locator('#status').innerText(),/^PoB2 계산 완료/);
+        return page.locator('#calc-raw-values').evaluate(el=>Object.fromEntries([...el.querySelectorAll('tr')].map(row=>[row.children[0].title,Number(row.children[2].dataset.rawValue)])));
+      };
+      const conditionalOn=await toggleKill(true);
+      near('conditional item gain table',await gainRate('Fire','Lightning'),offGain+6);
+      near('conditional item source damage retained',conditionalOn.FireSummedMinBase,conditionalOff.FireSummedMinBase);
+      near('conditional item gained lightning minimum',conditionalOn.LightningSummedMinBase,conditionalOff.LightningSummedMinBase+.06*(conditionalOff.FireSummedMinBase+conditionalOff.ColdSummedMinBase+conditionalOff.LightningSummedMinBase));
+      const restoredConditional=await toggleKill(false);
+      near('conditional item restored',restoredConditional.LightningSummedMinBase,conditionalOff.LightningSummedMinBase);
+      near('conditional gain removed',await gainRate('Fire','Lightning'),offGain);
+      console.log(name+': conditional equipment gain 6% OFF/ON/OFF passed '+JSON.stringify({off:conditionalOff.LightningSummedMinBase,on:conditionalOn.LightningSummedMinBase,restored:restoredConditional.LightningSummedMinBase}));
+      // Real 1.0 passive ID from the repository tree: Electric Amplification.
+      await loadRegression(fixtureXml);
+      const beforePassiveGain=await gainRate('Fire','Lightning');
+      await page.locator('#node-id').fill('55708');await page.locator('#node-add').click();
+      await page.waitForFunction(()=>!document.querySelector('#node-add').disabled&&(document.querySelector('#status').dataset.error==='true'||document.querySelector('#status').textContent.startsWith('PoB2 계산 완료')),null,{timeout:180000});
+      assert.match(await page.locator('#status').innerText(),/^PoB2 계산 완료/);
+      assert((await page.locator('#node-list').innerText()).split(/,\s*/).includes('55708'),name+': Electric Amplification not allocated');
+      assert(await gainRate('Fire','Lightning')>=beforePassiveGain+6-1e-9,name+': native Electric Amplification missing');
+      console.log(name+': real passive Electric Amplification gain applied');
+      await loadRegression(fixtureXml);
+      await page.locator('#node-id').fill('40341');await page.locator('#node-add').click();
+      await page.waitForFunction(()=>!document.querySelector('#node-add').disabled&&(document.querySelector('#status').dataset.error==='true'||document.querySelector('#status').textContent.startsWith('PoB2 계산 완료')),null,{timeout:180000});
+      assert.match(await page.locator('#status').innerText(),/^PoB2 계산 완료/);
+      assert((await page.locator('#node-list').innerText()).split(/,\s*/).includes('40341'),name+': conditional movement passive not allocated');
+      const passiveOn=await toggleKill(true),passiveOff=await toggleKill(false);
+      assert(passiveOn.MovementSpeedMod>=passiveOff.MovementSpeedMod+.03-1e-9,name+': conditional passive movement bonus missing');
+      const passiveAgain=await toggleKill(true);
+      near('conditional passive repeat',passiveAgain.MovementSpeedMod,passiveOn.MovementSpeedMod);
+      console.log(name+': real conditional passive OFF/ON verified '+JSON.stringify({off:passiveOff.MovementSpeedMod,on:passiveOn.MovementSpeedMod}));
+      await page.locator('#config-search').fill('');
       // Native TestDefence_spec.lua: Geofri's Sanctuary fixes ES to Strength.
       // Use the explicit 250% midpoint rather than relying on a mod range default.
       const unique="Rarity: UNIQUE\nGeofri's Sanctuary\nRevered Vestments\nLeague: Runes of Aldur\nImplicits: 1\n+1% to all Maximum Elemental Resistances\n175% increased Armour\n+15% to all Elemental Resistances\nYour maximum Energy Shield is equal to 250% of your Strength\nMaximum Energy Shield cannot be Converted\nRegenerate 2 Life per second for every 10 Intelligence\nZealot's Oath";

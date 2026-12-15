@@ -1,6 +1,6 @@
 import {decodePobCode,parsePobXml} from './pob-import.js';
 import {getItemRaw,setItemRaw} from './pob-item-xml.js';
-import {localizePobMetric,localizeCalculatedMetric,localizePobName,formatPobValue,localizeBreakdownText,breakdownArray,breakdownTables,auditCalculationLocalization} from './pob-localize.js';
+import {localizePobMetric,localizeCalculatedMetric,localizePobName,formatPobValue,localizeBreakdownText,breakdownArray,breakdownTables,auditCalculationLocalization,localizeConfigLabel} from './pob-localize.js';
 import {BRIDGE as PIN,POB,ENGINE_BASE as base} from './pob-live.js';
 
 const $=id=>document.getElementById(id);
@@ -8,7 +8,7 @@ const savedKey='exile-tree-pob2-source-v1';
 const child=(node,name)=>Array.from(node?.children||[]).find(el=>el.tagName===name);
 const children=(node,name)=>Array.from(node?.children||[]).filter(el=>el.tagName===name);
 let worker=null, pending=null, requestId=0, ready=false, busy=false, dirty=false;
-let doc=null, engineXml='', dictionary={}, lastLog='', rawOutput=null, calculationDetails=null;
+let doc=null, engineXml='', dictionary={}, lastLog='', rawOutput=null, calculationDetails=null, lastConfig=null;
 const responseTypes={init:'init',loadBuild:'loadBuild',getStats:'stats',getSkills:'skills',getDefence:'defence',getRawOutputs:'rawOutputs',getCalculationDetails:'calculationDetails',getConfigOptions:'configOptions',switchMainSkill:'switchMainSkill',setConfig:'setConfig',exportBuild:'exportBuild',allocNode:'allocNode',deallocNode:'deallocNode'};
 const status=(message,error=false)=>{$('status').textContent=message;$('status').dataset.error=String(error);};
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -167,12 +167,21 @@ function renderEditors(){
   $('gems').replaceChildren(...groups);
 }
 function renderConfig(config){
+  lastConfig=config;
   const sections=[];
+  const all=$('config-show-conditional').checked;
+  const query=$('config-search').value.trim().toLowerCase();
   for(const section of Array.isArray(config?.sections)?config.sections:[]){
-    const details=el('details',undefined,'editor');details.append(el('summary',name(section.name)));
+    const details=el('details',undefined,'editor');details.append(el('summary',name(section.name)));details.open=!!query;
     for(const opt of Array.isArray(section.options)?section.options:[]){
-      if(!opt.visible||!opt.var)continue;
+      if(!opt.var)continue;
+      const conditional=/^(condition|multiplier)/.test(opt.var);
+      if(!opt.visible&&!(all&&conditional)&&opt.value==null)continue;
+      const translated=localizeConfigLabel(opt.var,opt.label||opt.var);
+      if(query&&![opt.var,opt.label,translated].some(s=>String(s||'').toLowerCase().includes(query)))continue;
+      if(!['check','list','text','count','integer','int','float','number'].includes(opt.type))continue;
       const row=el('div',undefined,'config-row');
+      row.dataset.configVar=opt.var;row.dataset.nativeVisible=String(!!opt.visible);
       let input;
       if(opt.type==='list'&&Array.isArray(opt.list)){
         input=el('select');
@@ -185,7 +194,9 @@ function renderConfig(config){
         if(input.type==='checkbox')input.checked=opt.value===true;
         else{input.value=opt.value??'';input.step=opt.type==='float'?'any':'1';}
       }
-      const label=el('label',name(opt.label||opt.var));label.title=opt.tooltip||opt.var;
+      input.dataset.configVar=opt.var;
+      if(input.type==='number'&&opt.placeholder!=null)input.placeholder=String(opt.placeholder);
+      const label=el('label',translated+(opt.visible?'':' (원본 조건부 숨김)'));label.title=opt.var+(opt.tooltip?'\n'+opt.tooltip:'');
       label.append(input);row.append(label);
       input.onchange=()=>action(async()=>{
         let value=input.type==='checkbox'?input.checked:input.value===''?null:input.type==='number'?Number(input.value):opt.type==='list'?opt.list[Number(input.value)].val:input.value;
@@ -194,10 +205,12 @@ function renderConfig(config){
       });
       details.append(row);
     }
-    sections.push(details);
+    if(details.children.length>1)sections.push(details);
   }
   $('config').replaceChildren(...sections);
 }
+$('config-show-conditional').onchange=()=>renderConfig(lastConfig);
+$('config-search').oninput=()=>renderConfig(lastConfig);
 async function refresh(){
   clearCalculationDetails();
   const stats=(await request('getStats')).data;
@@ -316,6 +329,18 @@ function renderRawOutput(){
       const detail=el('p',localizeBreakdownText(stat,dictionary));detail.title=stat;line.append(detail);
     }
     $('calc-skill-info').append(line);
+  }
+  const transforms=Array.isArray(rawOutput.damageTransform)?rawOutput.damageTransform:[];
+  if(transforms.length){
+    const block=el('div',undefined,'calc-damage-transform');
+    block.append(el('strong','주력 스킬: 적용된 추가 피해 획득 / 전환 비율'));
+    block.append(el('p','원본 엔진의 계산 비율입니다. 해당 유형의 기본 피해가 없더라도 비율이 표시될 수 있으며 최종 DPS 증가율과 다릅니다.'));
+    for(const entry of transforms){
+      const line=el('p',localizeBreakdownText(entry.fromType,dictionary)+' → '+localizeBreakdownText(entry.toType,dictionary)+' · 추가 획득 '+formatPobValue(String(entry.gainPercent),'ko')+'% · 전환 '+formatPobValue(String(entry.conversionPercent),'ko')+'%');
+      line.dataset.damageFrom=entry.fromType;line.dataset.damageTo=entry.toType;line.dataset.gainPercent=String(entry.gainPercent);line.dataset.conversionPercent=String(entry.conversionPercent);
+      block.append(line);
+    }
+    $('calc-skill-info').append(block);
   }
   const all={...rawOutput.values,...rawOutput.nonFinite};
   const query=$('calc-raw-search').value.trim().toLowerCase(), frag=document.createDocumentFragment();
@@ -436,6 +461,7 @@ $('reset').onclick=()=>{
   if(busy)return;
   closeEngine();doc=null;engineXml='';clearCalculationDetails();$('source').value='';$('xml').value='';
   for(const id of ['metrics','skill-stats','full-dps','items','gems','config','main-skill','spec','item-set','skill-set'])$(id).replaceChildren();
+  lastConfig=null;$('config-search').value='';$('config-show-conditional').checked=false;
   $('workspace').hidden=true;setDirty(false);status('작업 빌드를 초기화했습니다. 기존 패시브 트리 원본은 유지됩니다.');
 };
 const dictionaryReady=fetch(new URL('../data/pob-ko.json',import.meta.url)).then(r=>r.ok?r.json():{}).then(d=>{dictionary=d;}).catch(()=>{});

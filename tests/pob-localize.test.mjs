@@ -216,3 +216,12 @@ test('native defence and utility metric families localize only known source suff
   assert.equal(localizePobMetric('ColdFutureUnrecognized'),'ColdFutureUnrecognized');
   assert.equal(localizePobMetric('ManaFutureUnrecognized'),'ManaFutureUnrecognized');
 });
+
+test('gain as extra and conversion remain distinct; configuration labels use native identifiers',async()=>{
+  const {localizeConfigLabel}=await import('../assets/pob-localize.js');
+  assert.equal(localizePobItemLine('Gain 6% of Elemental Damage as Extra Lightning Damage'),'원소 피해의 6%를 추가 번개 피해로 획득');
+  assert.equal(localizePobItemLine('Gain 12.5% of Cold Damage as Extra Chaos Damage'),'냉기 피해의 12.5%를 추가 카오스 피해로 획득');
+  assert.equal(localizePobItemLine('25% of Physical Damage Converted to Cold Damage'),'물리 피해의 25%를 냉기 피해로 전환');
+  assert.equal(localizeConfigLabel('conditionKilledRecently','Have you Killed Recently?'),'최근 적을 처치했습니까?');
+  assert.equal(localizeConfigLabel('futureCondition','Unknown Condition'),'Unknown Condition');
+});

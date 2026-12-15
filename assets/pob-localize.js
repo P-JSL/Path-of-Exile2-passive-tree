@@ -563,6 +563,11 @@ function translateEffectTarget(s,dict) {
   return '';
 }
 function applyNumericTemplates(line,dict) {
+  const types={physical:'물리',lightning:'번개',cold:'냉기',fire:'화염',chaos:'카오스',elemental:'원소','non-chaos':'비카오스'};
+  const gain=/^Gain (\d+(?:\.\d+)?)% of (?:(Physical|Lightning|Cold|Fire|Chaos|Elemental|Non-Chaos) )?Damage as Extra (Physical|Lightning|Cold|Fire|Chaos) Damage$/i.exec(line);
+  if(gain)return (gain[2]?types[gain[2].toLowerCase()]+' ':'')+'피해의 '+gain[1]+'%를 추가 '+types[gain[3].toLowerCase()]+' 피해로 획득';
+  const conv=/^(\d+(?:\.\d+)?)% of (Physical|Lightning|Cold|Fire|Chaos|Elemental|Non-Chaos) Damage Converted to (Physical|Lightning|Cold|Fire|Chaos) Damage$/i.exec(line);
+  if(conv)return types[conv[2].toLowerCase()]+' 피해의 '+conv[1]+'%를 '+types[conv[3].toLowerCase()]+' 피해로 전환';
   let m;
   const v=String.raw`([+-]?\d+(?:\.\d+)?)`;
   m=new RegExp('^\\+'+v+' to maximum (Life|Mana|Energy Shield)$','i').exec(line);
@@ -994,3 +999,6 @@ export function auditCalculationLocalization(raw,details,dict={}){
   }
   return {main:raw?main.finish():null,calcs:details?calcs.finish():null};
 }
+
+const configLabels={conditionKilledRecently:'최근 적을 처치했습니까?',conditionFrozenEnemyRecently:'최근 적을 동결시켰습니까?',conditionChilledEnemyRecently:'최근 적을 냉각시켰습니까?',conditionShatteredEnemyRecently:'최근 적을 산산조각 냈습니까?',conditionShockedEnemyRecently:'최근 적을 감전시켰습니까?',conditionIgnitedEnemyRecently:'최근 적을 점화시켰습니까?',conditionCritRecently:'최근 치명타를 가했습니까?',conditionHitRecently:'최근 명중했습니까?',conditionCastSpellRecently:'최근 주문을 시전했습니까?',conditionUsedSkillRecently:'최근 스킬을 사용했습니까?',conditionFullLife:'항상 최대 생명력 상태입니까?',conditionLowLife:'항상 낮은 생명력 상태입니까?',conditionFullMana:'항상 최대 마나 상태입니까?',conditionStationary:'정지 상태 유지 시간',conditionMoving:'항상 이동 중입니까?',conditionInfusionConsumedRecently:'최근 주입을 소모했습니까?',conditionBlockedRecently:'최근 막았습니까?',conditionDodgeRolledRecently:'최근 구르기를 사용했습니까?',conditionBeenHitRecently:'최근 피격되었습니까?',multiplierKilledRecently:'최근 처치한 적 수'};
+export function localizeConfigLabel(key,label){return Object.hasOwn(configLabels,key)?configLabels[key]:String(label??key);}
