@@ -423,14 +423,14 @@ try{
       await page.locator('#node-id').fill('55708');await page.locator('#node-add').click();
       await page.waitForFunction(()=>!document.querySelector('#node-add').disabled&&(document.querySelector('#status').dataset.error==='true'||document.querySelector('#status').textContent.startsWith('PoB2 계산 완료')),null,{timeout:180000});
       assert.match(await page.locator('#status').innerText(),/^PoB2 계산 완료/);
-      assert((await page.locator('#node-list').innerText()).split(/,\s*/).includes('55708'),name+': Electric Amplification not allocated');
+      assert((await page.locator('#node-list').textContent()).split(',').map(id=>id.trim()).includes('55708'),name+': Electric Amplification not allocated; nodes='+await page.locator('#node-list').textContent());
       assert(await gainRate('Fire','Lightning')>=beforePassiveGain+6-1e-9,name+': native Electric Amplification missing');
       console.log(name+': real passive Electric Amplification gain applied');
       await loadRegression(fixtureXml);
       await page.locator('#node-id').fill('40341');await page.locator('#node-add').click();
       await page.waitForFunction(()=>!document.querySelector('#node-add').disabled&&(document.querySelector('#status').dataset.error==='true'||document.querySelector('#status').textContent.startsWith('PoB2 계산 완료')),null,{timeout:180000});
       assert.match(await page.locator('#status').innerText(),/^PoB2 계산 완료/);
-      assert((await page.locator('#node-list').innerText()).split(/,\s*/).includes('40341'),name+': conditional movement passive not allocated');
+      assert((await page.locator('#node-list').textContent()).split(',').map(id=>id.trim()).includes('40341'),name+': conditional movement passive not allocated; nodes='+await page.locator('#node-list').textContent());
       const passiveOn=await toggleKill(true),passiveOff=await toggleKill(false);
       assert(passiveOn.MovementSpeedMod>=passiveOff.MovementSpeedMod+.03-1e-9,name+': conditional passive movement bonus missing');
       const passiveAgain=await toggleKill(true);
