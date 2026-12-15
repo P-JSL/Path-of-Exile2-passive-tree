@@ -527,6 +527,24 @@ try{
         exposureResults.push({type,exposure,resisted:resisted.FireEffMult,penetrated:penetrated.FireEffMult,exposedOnly:exposedOnly.FireEffMult,combined:exposed.FireEffMult,disabled:inactive.FireEffMult});
       }
       console.log(name+': enemy exposure matrix passed '+JSON.stringify(exposureResults));
+      // CalcOffence.lua: penetration stops at the default zero resistance
+      // floor, but existing negative resistance is not raised to that floor.
+      const resistanceCases=[];
+      for(const [resistance,pen,expected] of [[40,60,1],[0,10,1],[-20,0,1.2],[-20,10,1.2]]){
+        const result=await scaledSpell(pen?'Penetrates '+pen+'% Fire Resistance':'',enemyType('None')+'<Input name="enemyFireResist" number="'+resistance+'"/>');
+        near('penetration floor '+resistance+'/'+pen,result.FireEffMult,expected);
+        resistanceCases.push({resistance,pen,mult:result.FireEffMult});
+      }
+      // CalcPerform.lua: exposure is floored after additive effect scaling
+      // and the enemy's multiplicative exposure reduction.
+      const exposureScaling=[];
+      for(const [type,enemyMultiplier] of [['None',1],['Pinnacle',.5]]){
+        const result=await scaledSpell(exposureMod+'\n25% increased Fire Exposure Effect\n10% reduced Fire Exposure Effect\n'+penetrationMod,enemyRes+enemyType(type)+exposureInput(true));
+        const magnitude=Math.floor(20*(1+.25-.1)*enemyMultiplier);
+        near(type+' scaled exposure and penetration',result.FireEffMult,1-(40-magnitude-10)/100);
+        exposureScaling.push({type,magnitude,mult:result.FireEffMult});
+      }
+      console.log(name+': penetration floor and exposure scaling passed '+JSON.stringify({resistanceCases,exposureScaling}));
       // EHP is not one universal life/(1-resist) equation. Compare the same
       // native defensive configuration before/after changing only resistance.
       const defenceBase=await loadRegression(spellFixture('+100 to maximum Life'));
@@ -535,6 +553,15 @@ try{
       near('fire resistance does not alter physical max hit',defenceRes.PhysicalMaximumHitTaken,defenceBase.PhysicalMaximumHitTaken);
       near('fire resistance does not alter life',defenceRes.Life,defenceBase.Life);
       assert(Number.isFinite(defenceRes.TotalEHP)&&defenceRes.TotalEHP>=defenceBase.TotalEHP,name+': EHP regression');
+      // For the restricted no-armour, no-shift fixture only, independently
+      // reverse the single-hit fire mitigation chain from CalcDefence.lua.
+      for(const [label,stats] of [['base',defenceBase],['resistance',defenceRes]]){
+        near(label+' no fire armour',stats.FireEffectiveAppliedArmour,0);
+        const dr=stats.FireResistTakenHitMulti*(1-stats.FireDamageReduction/100);
+        const taken=stats.FireAfterReductionTakenHitMulti*(1-stats.VaalArcticArmourMitigation);
+        const expected=Math.round(Math.max(stats.FireTotalHitPool/dr-stats.FiretakenFlat,0)/taken/stats.FireEnemyDamageMult);
+        near(label+' exact fire maximum hit',stats.FireMaximumHitTaken,expected);
+      }
       console.log(name+': formula matrix passed '+JSON.stringify({baseHit,add: addSpell.FireStoredHitMin,mult:multSpell.FireStoredHitMin,bowBase:attackStat(bowBase,'PhysicalMinBase'),bowLocal:attackStat(bowLocal,'PhysicalMinBase'),crit:crit.CritChance,exposureResults,maxHit:[defenceBase.FireMaximumHitTaken,defenceRes.FireMaximumHitTaken],ehp:[defenceBase.TotalEHP,defenceRes.TotalEHP]}));
       // Real 1.0 passive ID from the repository tree: Electric Amplification.
       await loadRegression(fixtureXml);
@@ -555,6 +582,26 @@ try{
       const passiveAgain=await toggleKill(true);
       near('conditional passive repeat',passiveAgain.MovementSpeedMod,passiveOn.MovementSpeedMod);
       console.log(name+': real conditional passive OFF/ON verified '+JSON.stringify({off:passiveOff.MovementSpeedMod,on:passiveOn.MovementSpeedMod}));
+      // Apply a real conditional passive and a synthetic conditional item
+      // in the same build. Both must respond to the same native config flag.
+      await loadRegression(conditionalXml);
+      await page.locator('#node-id').fill('40341');await page.locator('#node-add').click();
+      await page.waitForFunction(()=>!document.querySelector('#node-add').disabled&&(document.querySelector('#status').dataset.error==='true'||document.querySelector('#status').textContent.startsWith('PoB2 계산 완료')),null,{timeout:180000});
+      assert.match(await page.locator('#status').innerText(),/^PoB2 계산 완료/);
+      assert((await page.locator('#node-list').textContent()).split(',').map(id=>id.trim()).includes('40341'),name+': combined conditional passive not allocated');
+      const bothOff=await toggleKill(false);
+      const bothOffGain=await gainRate('Fire','Lightning');
+      const bothOn=await toggleKill(true);
+      near('combined passive movement',bothOn.MovementSpeedMod,bothOff.MovementSpeedMod+(passiveOn.MovementSpeedMod-passiveOff.MovementSpeedMod));
+      near('combined conditional item gain rate',await gainRate('Fire','Lightning'),bothOffGain+6);
+      for(const bound of ['Min','Max']){
+        const key=type=>type+'Summed'+bound+'Base';
+        near('combined conditional gained lightning '+bound,bothOn[key('Lightning')],bothOff[key('Lightning')]+.06*['Fire','Cold','Lightning'].reduce((sum,type)=>sum+bothOff[key(type)],0));
+      }
+      const bothRestored=await toggleKill(false);
+      for(const key of ['MovementSpeedMod','FireSummedMinBase','LightningSummedMinBase','LightningSummedMaxBase'])near('combined conditional restored '+key,bothRestored[key],bothOff[key]);
+      near('combined conditional gain restored',await gainRate('Fire','Lightning'),bothOffGain);
+      console.log(name+': combined real conditional passive and item passed '+JSON.stringify({movement:[bothOff.MovementSpeedMod,bothOn.MovementSpeedMod,bothRestored.MovementSpeedMod],lightning:[bothOff.LightningSummedMinBase,bothOn.LightningSummedMinBase,bothRestored.LightningSummedMinBase]}));
       await page.locator('#config-search').fill('');
       // Native TestDefence_spec.lua: Geofri's Sanctuary fixes ES to Strength.
       // Use the explicit 250% midpoint rather than relying on a mod range default.
