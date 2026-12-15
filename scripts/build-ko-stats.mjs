@@ -182,6 +182,7 @@ for (const [type, rawNodes] of [
   if (!pair) continue;
   const asMap = obj => new Map(Object.values(obj.nodes || {}).map(n => [Number(n.skill ?? n.hash), n]));
   const enNodes = asMap(pair.en), koNodes = asMap(pair.ko);
+  const completeCurrentTree = (type === 'genesis' || type === 'atlas') && ['1.0','1.0.0'].includes(pair.version) && rawNodes.every(n=>enNodes.has(Number(n.hash)) && koNodes.has(Number(n.hash)));
   let named = 0, statsMatched = 0, directLines = 0;
   for (const raw of rawNodes) {
     const id = Number(raw.skill ?? raw.hash);
@@ -201,9 +202,15 @@ for (const [type, rawNodes] of [
     const internalOnly = (type === 'genesis' || type === 'atlas') && !sourceLines.length && Object.keys(raw.stats || {}).length > 0;
     // Current 1.0 bilingual tree supplies the actual human-readable text that RePoE omitted.
     // Require full ID coverage of the source tree, exact English node name and complete bilingual lines.
-    const completeCurrentTree = ['1.0','1.0.0'].includes(pair.version) && rawNodes.every(n=>enNodes.has(Number(n.hash)) && koNodes.has(Number(n.hash)));
-    const externalStats = internalOnly && completeCurrentTree && enLines.length > 0 && enLines.length === koLines.length && koLines.every(s=>/[가-힣]/.test(simplify(s)))
-      ? {en:enLines.map(simplify),ko:koLines.map(simplify),source:'PoE2DB '+pair.version,richStats:{en:enLines,ko:koLines}} : null;
+    const externalKo = internalOnly && completeCurrentTree && enLines.length > 0 && enLines.length === koLines.length ? enLines.map((line,index)=>{
+      const direct = simplify(koLines[index]);
+      if (/[가-힣]/.test(direct)) return direct;
+      const translated=translateLine(simplify(line)) || locale.fallbackStats?.[normalizeEnglish(line)];
+      return typeof translated === 'string' && /[가-힣]/.test(translated) ? simplify(translated) : null;
+    }) : [];
+    const externalStats = externalKo.length && externalKo.every(Boolean)
+      ? {en:enLines.map(simplify),ko:externalKo,source:'PoE2DB '+pair.version,richStats:{en:enLines,ko:koLines}} : null;
+    if (internalOnly && !externalStats) console.warn('Unresolved internal effect: '+JSON.stringify({type,id,name:raw.name,keys:raw.stats,en:enLines,ko:koLines}));
     if (name || translatedLines.length || externalStats) {
       const entry = {name, stats:translatedLines};
       if (externalStats) entry.externalStats = externalStats;

@@ -40,7 +40,7 @@ const modes={
 const report={
   schemaVersion:1,
   treeVersion:'1_0',
-  measurement:'Korean Hangul is present in changed display text; semantic accuracy and completeness are not verified',
+  measurement:'All named nodes and readable effect lines must have Korean display text. Internal-only effect nodes must have bilingual source text; semantic accuracy is not independently verified',
   sources:{names:[base.source,extended.source],stats:generated.source},
   modes:{}
 };
