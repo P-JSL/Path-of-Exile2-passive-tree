@@ -417,6 +417,26 @@ try{
       near('conditional item restored',restoredConditional.LightningSummedMinBase,conditionalOff.LightningSummedMinBase);
       near('conditional gain removed',await gainRate('Fire','Lightning'),offGain);
       console.log(name+': conditional equipment gain 6% OFF/ON/OFF passed '+JSON.stringify({off:conditionalOff.LightningSummedMinBase,on:conditionalOn.LightningSummedMinBase,restored:restoredConditional.LightningSummedMinBase}));
+      // Combine two already verified native modifiers in the same build.
+      // Synthetic fixture: isolate elemental gain from physical conversion.
+      const combinedWand=wand+'\n'+gainMod+" if you've Killed Recently";
+      const combinedConfig=checked=>'<Config activeConfigSet="1"><ConfigSet id="1"><Input name="conditionKilledRecently" boolean="'+checked+'"/><CustomModifierBlock enabled="true">25% of Physical Damage Converted to Cold Damage</CustomModifierBlock></ConfigSet></Config>';
+      const combinedXml=checked=>itemXml([[1,combinedWand]],[['Weapon 1',1]],combinedConfig(checked));
+      const combinedOff=await loadRegression(combinedXml(false));
+      const combinedOffRate=await gainRate('Fire','Lightning');
+      near('combined conversion cold minimum',combinedOff.ColdSummedMinBase,.5);
+      const combinedOn=await toggleKill(true);
+      near('combined gain rate',await gainRate('Fire','Lightning'),combinedOffRate+6);
+      near('combined retained fire minimum',combinedOn.FireSummedMinBase,combinedOff.FireSummedMinBase);
+      near('combined retained cold minimum',combinedOn.ColdSummedMinBase,combinedOff.ColdSummedMinBase);
+      near('combined retained physical minimum',combinedOn.PhysicalSummedMinBase,combinedOff.PhysicalSummedMinBase);
+      // Native conversion and gain can use different source stages. Do not
+      // assume converted cold participates in the elemental gain a second time.
+      assert(combinedOn.LightningSummedMinBase>combinedOff.LightningSummedMinBase,name+': combined conditional gain did not increase lightning damage');
+      const combinedRestored=await toggleKill(false);
+      for(const key of ['PhysicalSummedMinBase','ColdSummedMinBase','FireSummedMinBase','LightningSummedMinBase'])near('combined restored '+key,combinedRestored[key],combinedOff[key]);
+      near('combined restored gain rate',await gainRate('Fire','Lightning'),combinedOffRate);
+      console.log(name+': combined conversion and conditional gain OFF/ON/OFF '+JSON.stringify({off:combinedOff.LightningSummedMinBase,on:combinedOn.LightningSummedMinBase,restored:combinedRestored.LightningSummedMinBase,cold:combinedOn.ColdSummedMinBase}));
       // Real 1.0 passive ID from the repository tree: Electric Amplification.
       await loadRegression(fixtureXml);
       const beforePassiveGain=await gainRate('Fire','Lightning');
