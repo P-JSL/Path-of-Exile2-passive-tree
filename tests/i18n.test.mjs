@@ -18,3 +18,11 @@ test('localization keeps IDs and game stat values unmodified', () => {
   assert.equal(passiveStat('12% increased Fire Damage', 'en'), '12% increased Fire Damage');
   assert.equal(passiveStat('Unknown game-specific modifier', 'ko'), 'Unknown game-specific modifier');
 });
+
+
+test('provisional Korean names never override source-backed names or English mode', () => {
+  const catalog={names:{'New node':'공식 명칭'},fallbackNames:{'New node':'임시 명칭','Unknown node':'한국어 임시 명칭'}};
+  assert.equal(passiveName('New node','ko',catalog),'공식 명칭');
+  assert.equal(passiveName('Unknown node','ko',catalog),'한국어 임시 명칭');
+  assert.equal(passiveName('Unknown node','en',catalog),'Unknown node');
+});

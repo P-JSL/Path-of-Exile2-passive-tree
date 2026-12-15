@@ -62,7 +62,7 @@ async function loadTranslations() {
   const generated = responses[2].status === 'fulfilled' ? responses[2].value : {};
   pobKoCatalog = responses[3].status === 'fulfilled' ? responses[3].value : {};
   // Existing verified game names win over fallback dictionaries.
-  localeCatalog = { names: { ...(generated.names || {}), ...(extended.names || {}), ...(base.names || {}) }, stats: { ...(extended.names || {}), ...(generated.stats || {}), ...(base.stats || {}) }, nodes: generated.nodes || {} };
+  localeCatalog = { names: { ...(generated.names || {}), ...(extended.names || {}), ...(base.names || {}) }, stats: { ...(extended.names || {}), ...(generated.stats || {}), ...(base.stats || {}) }, nodes: generated.nodes || {}, fallbackNames: base.fallbackNames || {} };
   searchCache = null;
   if (responses.every(r => r.status === 'rejected')) console.warn('Korean language files were unavailable.', responses.map(r => r.reason));
   if (tree && renderer) {

@@ -51,10 +51,15 @@ for(const [mode,rows] of Object.entries(modes)) {
       const translated=direct[row.id]?.stats?.[index];
       return translated || passiveStat(simplifyGameText(row.stats[index]),'ko',catalog);
     });
+  const provisionalNames = coverage.untranslatedNames.filter(row=>/[가-힣]/.test(base.fallbackNames?.[row.english] || ''));
+  const provisionalNameOccurrences = provisionalNames.reduce((sum,row)=>sum+row.occurrences,0);
   const raw = mode === 'passive' ? original.nodes : mode === 'atlas' ? atlas.passives : mode === 'genesis' ? genesis.passives : mode === 'overrides' ? original.skillOverrides : {};
   const provenance=describeEffectSources(raw,mode === 'atlas' || mode === 'genesis');
   report.modes[mode]={
     ...coverage,
+    provisionalNameOccurrences,
+    provisionalNames,
+    remainingUntranslatedNames:coverage.untranslatedNames.filter(row=>!/[가-힣]/.test(base.fallbackNames?.[row.english] || '')),
     ...provenance,
     effectTextStatus:coverage.statLines ? 'source-text-measured' :
       provenance.internalKeyNodes ? 'internal-keys-only' : 'no-effect-text',
