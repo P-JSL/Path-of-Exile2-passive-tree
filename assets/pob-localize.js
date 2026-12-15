@@ -95,7 +95,6 @@ const metricKeys={
   ManaUnreservedPercent:"미점유 마나 비율",
   LifeUnreservedPercent:"미점유 생명력 비율",
   SpiritUnreservedPercent:"미점유 정신력 비율",
-  CritEffect:"치명타 피해 효과",
   AverageHit:'평균 적중 피해',AverageBurstDamage:'평균 폭발 피해',
   Speed:'사용 속도',PreEffectiveCritChance:'보정 전 치명타 확률',
   CritChance:'치명타 확률',CritMultiplier:'치명타 피해 배율',

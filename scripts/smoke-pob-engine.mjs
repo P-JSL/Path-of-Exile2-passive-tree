@@ -65,6 +65,31 @@ try{
         assert.deepEqual(nodeImages,[],name+': passive sprite request');
         assert.deepEqual(treeErrors,[],name+': tree rendering error');
         console.log('Vector passive tree '+name+': no sprite requests; pan/zoom passed; '+await treePage.locator('.perf-hud').innerText());
+        const compared=await treePage.evaluate(async xml=>{
+          const {LiveComparison}=await import('./assets/pob-live.js');
+          return new Promise((resolve,reject)=>{
+            let step=0,initial;
+            const timer=setTimeout(()=>{calculator.stop();reject(Error('Live passive calculation timed out'));},180000);
+            const calculator=new LiveComparison(result=>{
+              if(result.status==='error'){clearTimeout(timer);calculator.stop();reject(Error(result.error));return;}
+              if(result.status!=='ready')return;
+              if(step===0){
+                initial=result;
+                step=1;
+                calculator.update({ids:[50459,56651,13828],attributes:{},attributeIds:[]});
+              }else{
+                clearTimeout(timer);
+                const output={before:result.before,after:result.after,initial:initial.after};
+                calculator.stop();resolve(output);
+              }
+            });
+            void calculator.start(xml,0,[50459],{ids:[50459,56651],attributes:{},attributeIds:[]});
+          });
+        },fixtureXml);
+        assert.equal(compared.before.Evasion,compared.initial.Evasion,name+': baseline not equal to original plan');
+        assert(compared.after.Evasion>compared.before.Evasion,name+': real +16 evasion node did not increase evasion');
+        console.log('Live 1.0 passive comparison '+name+': Evasion '+compared.before.Evasion+' -> '+compared.after.Evasion+'; baseline retained');
+
       }finally{await treePage.close();}
       const page=await browser.newPage(opts);
       const errors=[];

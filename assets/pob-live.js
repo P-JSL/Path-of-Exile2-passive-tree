@@ -154,14 +154,17 @@ export class LiveComparison{
   }
   update(plan){
     const j=this.job;if(!j)return;
-    if(!j.busy&&!j.queued&&signature(plan)===j.key)return;
+    const key=signature(plan);
+    if(j.queued&&signature(j.queued)===key)return;
+    if(!j.busy&&!j.queued&&key===j.key)return;
+    if(j.busy&&key===j.inFlightKey){j.queued=null;clearTimeout(j.timer);j.timer=null;return;}
     j.queued=plan;clearTimeout(j.timer);
     this.notify({status:j.before?'calculating':'loading',before:j.before});
     j.timer=setTimeout(()=>{j.timer=null;void this.drain(j);},180);
   }
   async drain(j){
     if(this.job!==j||j.busy||!j.xml||!j.queued)return;
-    const plan=j.queued;j.queued=null;j.busy=true;
+    const plan=j.queued;j.queued=null;j.busy=true;j.inFlightKey=signature(plan);
     try{
       if(!j.before)j.before=await j.engine.calculate(j.xml,j.index,j.roots);
       if(this.job!==j)return;
@@ -172,7 +175,7 @@ export class LiveComparison{
     }catch(e){
       if(this.job===j){j.engine.close();this.job=null;this.notify({status:'error',error:e.message});}
     }finally{
-      j.busy=false;if(this.job===j&&j.queued&&!j.timer)void this.drain(j);
+      j.busy=false;j.inFlightKey=null;if(this.job===j&&j.queued&&!j.timer)void this.drain(j);
     }
   }
 }

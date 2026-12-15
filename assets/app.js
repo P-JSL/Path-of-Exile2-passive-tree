@@ -846,6 +846,9 @@ function livePlan(){return makePlan(tree,liveContext,state.allocations[liveTarge
 function queueLive(){if(liveEnabled&&liveMatches()&&liveContext&&!isExtraMode())live.update(livePlan());renderLive();}
 function startLive(){
   if(!liveEnabled||!liveMatches()||!liveContext)return;
+  if(liveTarget.spec.treeVersion!=='1_0'||liveTarget.unknown.length||liveTarget.incompatible.length){
+    liveResult={status:'error',error:ltext('1.0 원본과 일치하는 패시브 구성이 필요합니다.','A matching 1.0 passive specification is required.')};renderLive();return;
+  }
   void live.start(importedPob.source,importedPob.selectedIndex,liveContext.roots,livePlan());
 }
 function renderLive(){
@@ -874,10 +877,14 @@ function renderLive(){
   }
   const f=v=>v===null||v===undefined?'—':formatPobValue(String(v),state.language);
   const signed=v=>v===null?'—':(v>0?'+':'')+f(v);
+  const percentageMetrics=new Set(['CritChance','HitChance','BlockChance','SpellBlockChance','EffectiveBlockChance','EffectiveSpellBlockChance','EvadeChance','MeleeEvadeChance','AttackDodgeChance','SpellDodgeChance','PhysicalDamageReduction','FireResist','ColdResist','LightningResist','ChaosResist','FireResistTotal','ColdResistTotal','LightningResistTotal','ChaosResistTotal','FireResistOverCap','ColdResistOverCap','LightningResistOverCap','ChaosResistOverCap']);
   const body=$('pob-live-rows'),fragment=document.createDocumentFragment();
   for(const row of rows){
     const tr=document.createElement('tr');tr.dataset.metric=row.key;
-    for(const [i,value] of [localizeCalculatedMetric(row.key,state.language,pobKoCatalog),f(row.before),f(row.after),signed(row.delta),row.percent===null?'—':signed(row.percent)+'%'].entries()){
+    const unit=percentageMetrics.has(row.key)?'%':'';
+    const val=v=>v===null?'—':f(v)+unit;
+    const change=row.delta===null?'—':signed(row.delta)+(unit?'%p':'');
+    for(const [i,value] of [localizeCalculatedMetric(row.key,state.language,pobKoCatalog),val(row.before),val(row.after),change,row.percent===null?'—':signed(row.percent)+'%'].entries()){
       const td=document.createElement(i===0?'th':'td');td.textContent=value;
       if(i===0){td.scope='row';td.title=row.key;}
       if(i>=3&&row.delta!==null)td.className=row.delta>0?'live-up':row.delta<0?'live-down':'';
@@ -1000,8 +1007,7 @@ function applyImportedPobSelection(index, requireConfirmation = true) {
   searchCache = null;
   persist();
   populateClasses(); scene(); renderPobOverview();
-  if(target.spec.treeVersion==='1_0'&&!target.unknown.length&&!target.incompatible.length)startLive();
-  else {liveResult={status:'error',error:'1.0 원본과 일치하는 패시브 구성이 필요합니다.'};renderLive();}
+  startLive();
   $('pob-import-result').textContent = t('pobImported');
   return true;
 }
