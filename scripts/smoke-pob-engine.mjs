@@ -483,6 +483,51 @@ try{
       near('radius jewel removed',radiusRemoved.Int,radiusBase.Int);
       assert.equal(await page.locator('#calc-skill-info [data-radius-node-id="60735"]').count(),0);
       console.log(name+': upstream normal radius jewel and opposite weapon-set context passed: '+radiusBase.Int+' -> '+radiusApplied.Int+' -> '+radiusRemoved.Int);
+      // A synthetic parser fixture, not a claim about legal in-game rolls.
+      // ModParser's Time-Lost jewel functions add stats only to normal,
+      // non-attribute nodes; separate radius functions must not double-count.
+      const radiusInfo=async()=>JSON.parse(await page.locator('#calc-skill-info [data-radius-node-id="60735"]').getAttribute('data-radius-members'));
+      await loadRegression(radiusXml);
+      let memberInfo=await radiusInfo(),membershipXml=radiusXml;
+      const memberList=(info,key)=>Array.isArray(info[key])?info[key]:[];
+      if(!memberList(memberInfo,'allocatedSmall').length){
+        const candidate=memberList(memberInfo,'smallNodes')[0];
+        assert(Number.isSafeInteger(candidate),name+': no eligible small node in radius');
+        await page.locator('#node-id').fill(String(candidate));
+        await page.locator('#node-add').click();
+        await page.waitForFunction(()=>!document.querySelector('#node-add').disabled&&(document.querySelector('#status').dataset.error==='true'||document.querySelector('#status').textContent.startsWith('PoB2 계산 완료')),null,{timeout:180000});
+        assert.match(await page.locator('#status').innerText(),/^PoB2 계산 완료/);
+        memberInfo=await radiusInfo();
+        membershipXml=await page.locator('#xml').inputValue();
+      }
+      const smallIds=memberList(memberInfo,'allocatedSmall'),allSmallIds=memberList(memberInfo,'smallNodes');
+      assert(smallIds.length>0,name+': radius fixture has no allocated eligible small nodes');
+      assert.equal(new Set(allSmallIds).size,allSmallIds.length,name+': duplicate radius members');
+      assert(smallIds.every(id=>allSmallIds.includes(id)),name+': invalid allocated radius members');
+      assert(smallIds.every(id=>!memberList(memberInfo,'attributeNodes').includes(id)),name+': attribute nodes counted as small nodes');
+      const appendJewelMod=(xml,mod)=>page.evaluate(({xml,mod})=>{
+        const d=new DOMParser().parseFromString(xml,'application/xml'),item=d.querySelector('Items Item[id="1"]');
+        const raw=Array.from(item.childNodes).filter(n=>n.nodeType===3||n.nodeType===4).map(n=>n.nodeValue||'').join('');
+        const textNode=d.createTextNode(raw.trimEnd()+'\n'+mod+'\n');
+        for(const n of Array.from(item.childNodes))if(n.nodeType===3||n.nodeType===4)n.remove();
+        item.insertBefore(textNode,item.firstChild);
+        return new XMLSerializer().serializeToString(d);
+      },{xml,mod});
+      const memberBase=await loadRegression(membershipXml);
+      const bonusXml=await appendJewelMod(membershipXml,'Small Passive Skills in Radius also grant +10 to Intelligence');
+      const bonus=await loadRegression(bonusXml);
+      const bonusInfo=await radiusInfo();
+      assert.deepEqual(memberList(bonusInfo,'allocatedSmall'),smallIds,name+': bonus changed radius geometry');
+      near('small passive radius bonus',bonus.Int,memberBase.Int+10*smallIds.length);
+      console.log(name+': native small-passive radius bonus passed: '+JSON.stringify({allocated:smallIds.length,all:allSmallIds.length,before:memberBase.Int,after:bonus.Int}));
+      const scaledXml=await appendJewelMod(bonusXml,'100% increased Effect of Small Passive Skills in Radius');
+      const scaled=await loadRegression(scaledXml);
+      const scaledInfo=await radiusInfo();
+      assert.deepEqual(memberList(scaledInfo,'allocatedSmall'),smallIds);
+      near('native small passive radius scaling',scaled.Int,memberBase.Int+20*smallIds.length+memberInfo.smallBaseInt);
+      console.log(name+': native small-passive radius scaling passed: '+JSON.stringify({allocated:smallIds.length,baseInt:memberInfo.smallBaseInt,unscaled:bonus.Int,scaled:scaled.Int}));
+      const restoredRadius=await loadRegression(membershipXml);
+      near('restored radius effects',restoredRadius.Int,memberBase.Int);
       await page.locator('#reset').click();
       assert.deepEqual(errors,[]);
       console.log(name+': PoB WASM calculation, XML round-trip and reset passed');

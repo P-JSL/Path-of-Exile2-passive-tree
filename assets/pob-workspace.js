@@ -269,6 +269,10 @@ function renderRawOutput(){
   for(const socket of Array.isArray(rawOutput.radiusSockets)?rawOutput.radiusSockets:[]){
     const line=el('p','반경 효과 계산 대상: 패시브 주얼 소켓 #'+socket.nodeId+' · 주얼 #'+socket.itemId);
     line.dataset.radiusNodeId=String(socket.nodeId);line.dataset.itemId=String(socket.itemId);
+    const list=key=>Array.isArray(socket[key])?socket[key]:[];
+    line.dataset.radiusMembers=JSON.stringify(socket);
+    line.append(document.createTextNode(' · 소형 '+list('allocatedSmall').length+'/'+list('smallNodes').length+' · 주요 '+list('allocatedNotable').length+'/'+list('notableNodes').length+' · 능력치 '+list('allocatedAttribute').length+'/'+list('attributeNodes').length+' (배분/반경 내)'));
+    line.title='실제 엔진의 반경 함수 대상 노드 합집합입니다. 개별 옵션 적용 여부와는 구분됩니다.';
     $('calc-skill-info').append(line);
   }
   for(const context of Array.isArray(rawOutput.weaponSetContexts)?rawOutput.weaponSetContexts:[]){
