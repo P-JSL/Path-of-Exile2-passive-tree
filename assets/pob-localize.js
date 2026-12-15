@@ -41,6 +41,74 @@ const fields={
   'Maximum Life':'최대 생명력','Maximum Mana':'최대 마나'
 };
 const metricKeys={
+  // Remaining explicit metric labels from CI #172.
+  "AilmentWarcryEffect":"상태 이상 관련 함성 효과",
+  "AncestralCallCooldown":"선대의 부름 재사용 대기시간",
+  "AncestralCallDamageEffect":"선대의 부름 피해 효과",
+  "AncestralEmpowermentCombinedDamageEffect":"선대 강화 합산 피해 효과",
+  "AncestralEmpowermentDamageEffect":"선대 강화 피해 효과",
+  "BoostedAttackUptimeRatio":"강화 공격 활성 시간 비율",
+  "BrittleChance":"허약 확률",
+  "CompanionAllyDamageMitigation":"동료 아군 피해 경감",
+  "ExertedAttackUptimeRatio":"전력 공격 활성 시간 비율",
+  "FistOfWarCooldown":"전쟁의 주먹 재사용 대기시간",
+  "FistOfWarDamageEffect":"전쟁의 주먹 피해 효과",
+  "FreezeColdMax":"동결 냉기 최대 피해",
+  "FreezeColdMin":"동결 냉기 최소 피해",
+  "GhostShrouds":"유령 연막 수",
+  "GlobalWarcryUptimeRatio":"전체 함성 활성 시간 비율",
+  "MaxOffensiveWarcryEffect":"최대 공격형 함성 효과",
+  "OffensiveWarcryEffect":"공격형 함성 효과",
+  "RadianceSentinelAllyDamageMitigation":"광휘 파수꾼 아군 피해 경감",
+  "RallyingHitEffect":"결집 명중 효과",
+  "RemovableEnduranceCharges":"제거 가능한 인내 충전 수",
+  "RemovableFrenzyCharges":"제거 가능한 격분 충전 수",
+  "RemovablePowerCharges":"제거 가능한 권능 충전 수",
+  "RemovableTotalCharges":"제거 가능한 총 충전 수",
+  "SappedChance":"활력 감소 확률",
+  "ScorchChance":"그을림 확률",
+  "ShockLightningMax":"감전 번개 최대 피해",
+  "ShockLightningMin":"감전 번개 최소 피해",
+  "SoulLinkMitigation":"영혼 연결 피해 경감",
+  "SpectreAllyDamageMitigation":"망령 아군 피해 경감",
+  "TheoreticalMaxOffensiveWarcryEffect":"이론상 최대 공격형 함성 효과",
+  "TheoreticalOffensiveWarcryEffect":"이론상 공격형 함성 효과",
+  "TotalDotCalcSection":"총 지속 피해 계산 구역",
+  "TotemAllyDamageMitigation":"토템 아군 피해 경감",
+  "VaalArcticArmourLife":"바알 한기의 방어구 생명력",
+  "VaalArcticArmourMitigation":"바알 한기의 방어구 피해 경감",
+  "VaalRejuvenationTotemAllyDamageMitigation":"바알 원기 회복 토템 아군 피해 경감",
+  "allMult":"전체 배율",
+  "anyRecoup":"회생 존재 여부",
+  "sharedAegis":"공유 보호막 흡수량",
+  "sharedElementalAegis":"공유 원소 보호막 흡수량",
+  "sharedGuardAbsorbRate":"공유 방호 흡수 비율",
+  "sharedManaEffectiveLife":"공유 마나 방어 반영 유효 생명력",
+  "sharedMindOverMatter":"공유 마나로 받는 피해 비율",
+  "sharedMoMHitPool":"공유 마나 방어 반영 명중 피해 자원",
+  "CrabBarriers":"게 방벽 수",
+  "CrabBarriersMax":"최대 게 방벽 수",
+  "AbsorptionCharges":"흡수 충전 수",
+  "AbsorptionChargesMax":"최대 흡수 충전 수",
+  "AbsorptionChargesMin":"최소 흡수 충전 수",
+  "AfflictionCharges":"고통 충전 수",
+  "AfflictionChargesMax":"최대 고통 충전 수",
+  "AfflictionChargesMin":"최소 고통 충전 수",
+  "BlitzCharges":"전격 충전 수",
+  "BlitzChargesMax":"최대 전격 충전 수",
+  "BloodCharges":"피 충전 수",
+  "BloodChargesMax":"최대 피 충전 수",
+  "BrutalCharges":"잔인 충전 수",
+  "BrutalChargesMax":"최대 잔인 충전 수",
+  "BrutalChargesMin":"최소 잔인 충전 수",
+  "ChallengerCharges":"도전자 충전 수",
+  "ChallengerChargesMax":"최대 도전자 충전 수",
+  "InspirationCharges":"영감 충전 수",
+  "InspirationChargesMax":"최대 영감 충전 수",
+  "SiphoningCharges":"착취 충전 수",
+  "SiphoningChargesMax":"최대 착취 충전 수",
+  "SpiritCharges":"정신력 충전 수",
+  "SpiritChargesMax":"최대 정신력 충전 수",
   // Missing calculation labels observed in CI #171.
   "AttackTakenHitMult":"받는 공격 명중 피해 배율",
   "SpellTakenHitMult":"받는 주문 명중 피해 배율",
@@ -913,6 +981,67 @@ export function localizeCalculatedMetric(key,language='ko',dict={}){
 
 // Exact labels from PoB CalcBreakdown / CalcBreakdownControl, not new formulas.
 const breakdownLabels={
+  // Exact calculation descriptions observed in CI #172.
+  "Maximum of:":"다음 중 최댓값:",
+  "from health pools, via damage reductions, to the max hit:":"생존 자원과 피해 감소를 반영한 최대 피격 피해:",
+  "Such a hit would drain the following resources:":"해당 명중은 다음 자원을 소모합니다:",
+  "This part of the hit drains the following resources:":"이 명중 피해 부분은 다음 자원을 소모합니다:",
+  "Pool":"자원",
+  "Multi":"배율",
+  "DoT Multiplier:":"지속 피해 배율:",
+  "modifiers to enemy damage":"적 피해 보정",
+  "enemy crit effect":"적 치명타 효과",
+  "used pool":"사용된 자원",
+  "chance for block to fail":"막기 실패 확률",
+  "of damage taken from an Average hit":"평균 명중으로 받는 피해 비율",
+  "chance to be hit by an Average hit":"평균 명중에 피격될 확률",
+  "portion of damage from non-crits":"비치명타 피해 비중",
+  "portion of damage from crits":"치명타 피해 비중",
+  "can be overridden in the Configuration tab":"설정 탭에서 변경 가능",
+  "total average number of hits you can take":"감당 가능한 총 평균 명중 횟수",
+  "total time it would take to die":"사망까지 걸리는 총 시간",
+  "effective movement speed modifier":"유효 이동 속도 보정",
+  "frost shield limit":"서리 방패 한도",
+  "portion taken from frost shield":"서리 방패에서 소모되는 비율",
+  "portion taken from life and energy shield":"생명력과 에너지 보호막에서 소모되는 비율",
+  "level from gem":"젬에서 얻는 레벨",
+  "quality from gem":"젬에서 얻는 퀄리티",
+  "source damage from non-crits":"비치명타 원천 피해",
+  "source damage from crits":"치명타 원천 피해",
+  "Total base DPS per Ignite:":"점화당 총 기본 DPS:",
+  "Average DPS for all Ignites:":"모든 점화의 평균 DPS:",
+  "DPS Range:":"DPS 범위:",
+  "Average Roll:":"평균 굴림:",
+  "base mana cost":"기본 마나 소모량",
+  "cast speed":"시전 속도",
+  "Minimum Movement Speed while using this skill":"이 스킬 사용 중 최소 이동 속도",
+  "(This is the lowest movement speed you will reach while using this skill,":"(이 스킬 사용 중 도달하는 가장 낮은 이동 속도로,",
+  "subject to acceleration and deceleration)":"가속 및 감속의 영향을 받습니다)",
+  "movement speed penalty from using skill":"스킬 사용에 따른 이동 속도 페널티",
+  "increased/reduced penalty":"페널티 증가/감소",
+  "more/less penalty":"페널티 증폭/감폭",
+  "movement speed penalty":"이동 속도 페널티",
+  "100 - movement speed penalty":"100 - 이동 속도 페널티",
+  "movement speed while casting":"시전 중 이동 속도",
+  "Rage Regeneration:":"격노 재생:",
+  "Int":"지능",
+  "stun multiplier":"기절 배율",
+  "effective enemy stun damage":"적의 유효 기절 피해",
+  "stun threshold":"기절 한계치",
+  "base from Life":"생명력 기반 기본값",
+  "cast rate":"초당 시전 횟수",
+  "total damage you can take":"감당 가능한 총 피해",
+  "Number of mitigated hits":"경감 적용 명중 횟수",
+  "Chance to even be hit":"피격될 확률",
+  "portion taken from life":"생명력에서 소모되는 비율",
+  "Total damage from the enemy":"적의 총 피해",
+  "Crit":"치명타",
+  "NOTE: Having any energy shield when the hit occurs grants 50% chance to avoid stun.":"참고: 피격 시 에너지 보호막이 조금이라도 있으면 기절 회피 확률 50%를 얻습니다.",
+  "POB only applies this modifier when ES > Total incoming damage.":"PoB는 에너지 보호막 > 들어오는 총 피해인 경우에만 이 보정을 적용합니다.",
+  "This is the average roll of an ailment affecting the enemy if you are constantly attacking":"계속 공격할 때 적에게 적용되는 상태 이상의 평균 굴림입니다.",
+  "Uses a weighted average formula when stack potential is over 100%":"예상 중첩 비율이 100%를 초과하면 가중 평균 공식을 사용합니다.",
+  "The percentage of your max stacks that are applied on average if you are attacking constantly":"계속 공격할 때 평균적으로 적용되는 최대 중첩 대비 비율입니다.",
+  "min combined sources + (max combined sources - min combined sources) * average roll":"최소 합산 원천 피해 + (최대 합산 원천 피해 - 최소 합산 원천 피해) * 평균 굴림",
   "hit time override":"명중 간격 덮어쓰기",
   "attack time":"공격 시간",
   "cast time":"시전 시간",
@@ -1186,6 +1315,24 @@ export function localizeBreakdownText(value,dict={}){
   out=out.replace(/^(\d+(?:\.\d+)?) (Shocks|Ignites|Freezes) per second, (\d+(?:\.\d+)?) base Energy each(?= \(|$)/,(_,rate,event,energy)=>'초당 '+triggerEvent(event)+' '+rate+'회, 각각 기본 에너지 '+energy);
   out=out.replace(/\(Monster Power x (\d+)\)/g,'(몬스터 위력 x $1)');
   out=out.replace(/ per second$/,' 초당').replace(/^Enemy resistance:/,'적 저항:').replace(/^Enemy physical damage reduction:/,'적 물리 피해 감소:');
+  // Numeric display annotations only; retain all original operands.
+  out=out.replace(/^(Base|Total|Min|Total Pool|Dot Damage Taken modifier|Total Effective Dot Pool|from Default|Non-bypassed Energy Shield|Enemy level|Average enemy accuracy|Enemy poise|Effective Evasion|Approximate (?:melee |projectile |spell |spell projectile )?(?:evade|deflect) chance):/,(whole,key)=>({
+    Base:'기본값',Total:'합계',Min:'최소','Total Pool':'총 자원','Dot Damage Taken modifier':'받는 지속 피해 보정','Total Effective Dot Pool':'총 유효 지속 피해 자원','from Default':'기본 설정','Non-bypassed Energy Shield':'우회되지 않는 에너지 보호막','Enemy level':'적 레벨','Average enemy accuracy':'적 평균 정확도','Enemy poise':'적 평정','Effective Evasion':'유효 회피','Approximate evade chance':'추정 회피 확률','Approximate melee evade chance':'추정 근접 회피 확률','Approximate projectile evade chance':'추정 투사체 회피 확률','Approximate spell evade chance':'추정 주문 회피 확률','Approximate spell projectile evade chance':'추정 주문 투사체 회피 확률','Approximate deflect chance':'추정 굴절 확률'
+  }[key]||key)+':');
+  out=out.replace(/^(\s*=?(?:\s*)[\d.]+) to ([\d.]+)$/,'$1 ~ $2')
+    .replace(/([\d.]+)% over ([\d.]+) seconds$/,'$2초에 걸쳐 $1%')
+    .replace(/([\d.]+)% as (Physical|Fire|Cold|Lightning|Chaos)$/,(whole,n,type)=>n+'% '+offencePrefixes[type]+' 피해')
+    .replace(/([\d.]+) incoming damage$/,'$1 들어오는 피해')
+    .replace(/([\d.]+) damage mult$/,'$1 피해 배율')
+    .replace(/([\d.]+) Overkill damage$/,'$1 초과 피해')
+    .replace(/([\d.]+) Life$/,'$1 생명력')
+    .replace(/\(([\d.]+) total\)$/,'(합계 $1)')
+    .replace(/^\+ Enemy Pen:/,'+ 적 관통:')
+    .replace(/maximum survivable enemy damage$/,'생존 가능한 최대 적 피해')
+    .replace(/enemy attack\/cast time$/,'적 공격/시전 시간')
+    .replace(/([\d.]+) seconds per attack$/,'공격당 $1초')
+    .replace(/([\d.]+)% of Maximum ailment DPS$/,'최대 상태 이상 DPS의 $1%')
+    .replace(/^(Regular Hit|Crit|Average) (HeavyStun|Pin) buildup$/,(whole,hit,kind)=>({'Regular Hit':'일반 명중',Crit:'치명타',Average:'평균'}[hit])+' '+(kind==='HeavyStun'?'강한 기절':'고정')+' 축적량');
   return offenceLine(defenceLine(out));
 }
 export function breakdownArray(value){
