@@ -222,6 +222,7 @@ async function refresh(){
 
 function clearCalculationDetails(){
   rawOutput=null;calculationDetails=null;
+  $('calc-skill-info').replaceChildren();
   $('calc-raw-values').replaceChildren();$('calc-detail-entries').replaceChildren();
   $('calc-detail-status').textContent='상세 계산 근거를 조회하세요.';
   $('calc-detail-actor').value='player';
@@ -229,13 +230,21 @@ function clearCalculationDetails(){
 function renderRawOutput(){
   const target=$('calc-raw-values');
   if(!rawOutput){target.replaceChildren();return;}
+  const skill=rawOutput.skill;
+  $('calc-skill-info').replaceChildren();
+  if(skill?.name){
+    $('calc-skill-info').append(el('p','실제 계산 스킬: '+name(skill.name)+(skill.triggered?' · 발동형':'')));
+    for(const message of [skill.info,skill.info2])if(typeof message==='string'&&message){
+      const line=el('p',localizeBreakdownText(message,dictionary));line.title=message;$('calc-skill-info').append(line);
+    }
+  }
   const all={...rawOutput.values,...rawOutput.nonFinite};
   const query=$('calc-raw-search').value.trim().toLowerCase(), frag=document.createDocumentFragment();
   for(const key of Object.keys(all).sort()){
     const label=localizeCalculatedMetric(key,'ko',dictionary);
     if(query&&!key.toLowerCase().includes(query)&&!label.toLowerCase().includes(query))continue;
     const row=el('tr');const title=el('th',label);title.scope='row';title.title=key;
-    const v=all[key];row.append(title,el('td',key),el('td',typeof v==='number'?formatPobValue(String(v),'ko'):String(v)));frag.append(row);
+    const v=all[key];const cell=el('td',typeof v==='number'?formatPobValue(String(v),'ko'):String(v));cell.dataset.rawValue=String(v);cell.title=String(v);row.append(title,el('td',key),cell);frag.append(row);
   }
   target.replaceChildren(frag);
 }
@@ -308,7 +317,7 @@ $('calc-detail-load').onclick=async()=>{
     const result=(await request('getCalculationDetails',{actor:$('calc-detail-actor').value})).data;
     if(!result?.entries||!Object.keys(result.entries).length)throw Error('상세 계산 근거 없음');
     calculationDetails=result;renderCalculationDetails();
-  }catch(e){$('calc-detail-status').textContent='상세 계산 조회 실패: '+e.message;}
+  }catch(e){$('calc-detail-status').textContent='상세 계산 조회 실패: '+(e.message.includes('minion not available')?'현재 계산 환경에 소환수가 없습니다.':e.message);}
   finally{setBusy(false);}
 };
 

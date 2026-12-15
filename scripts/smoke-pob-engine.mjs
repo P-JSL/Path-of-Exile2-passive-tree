@@ -192,10 +192,16 @@ try{
       const actualBase=await slotTable.locator('tbody tr td:first-child').evaluateAll(cells=>cells.map(cell=>cell.title));
       assert.deepEqual(actualBase,slotRows.map(row=>String(row.base)),name+': rendered Evasion values differ from engine');
       console.log(name+': localized Evasion table '+slotRows.length+' real rows; Life slots '+lifeSlots.length);
-      const workspaceBaseline=await page.locator('#calc-raw-values').evaluate(el=>Object.fromEntries([...el.querySelectorAll('tr')].map(row=>[row.children[0].title,row.children[2].textContent])));
+      const workspaceBaseline=await page.locator('#calc-raw-values').evaluate(el=>Object.fromEntries([...el.querySelectorAll('tr')].map(row=>[row.children[0].title,row.children[2].dataset.rawValue])));
       assert.equal(Number(workspaceBaseline.Evasion.replaceAll(',','')),comparedBeforeEvasion,name+': live and workspace Evasion differ');
       assert.match(detailStatus,/계산 근거/,name+': missing breakdown status');
       console.log(name+': raw MAIN and original CALCS breakdown passed; '+detailStatus);
+      // Explicit minion selection must never return player calculation data.
+      await page.locator('#calc-detail-actor').selectOption('minion');
+      await page.locator('#calc-detail-load').click();
+      await page.waitForFunction(()=>!document.querySelector('#calc-detail-load').disabled,null,{timeout:90000});
+      assert.match(await page.locator('#calc-detail-status').innerText(),/현재 계산 환경에 소환수가 없습니다/);
+      assert.equal(await page.locator('#calc-detail-entries details').count(),0);
       const exported=await page.locator('#xml').inputValue();
       assert.match(exported,/<PathOfBuilding2[\s>]/);
       const buildInfo=await page.evaluate(xml=>{
@@ -214,12 +220,38 @@ try{
       await page.locator('#xml-apply').click();
       await page.waitForFunction(()=>!document.querySelector('#xml-apply').disabled&&(document.querySelector('#status').dataset.error==='true'||document.querySelector('#status').textContent.startsWith('PoB2 계산 완료')),null,{timeout:180000});
       assert.match(await page.locator('#status').innerText(),/^PoB2 계산 완료/);
-      const roundTripValues=await page.locator('#calc-raw-values').evaluate(el=>Object.fromEntries([...el.querySelectorAll('tr')].map(row=>[row.children[0].title,row.children[2].textContent])));
+      const roundTripValues=await page.locator('#calc-raw-values').evaluate(el=>Object.fromEntries([...el.querySelectorAll('tr')].map(row=>[row.children[0].title,row.children[2].dataset.rawValue])));
       for(const key of ['Life','Evasion','TotalDPS','CritChance','TotalEHP'])if(Object.hasOwn(workspaceBaseline,key))assert.equal(roundTripValues[key],workspaceBaseline[key],name+': XML round-trip changed '+key);
       await page.locator('#reset').click();
       assert.equal(await page.locator('#workspace').isVisible(),false);
       assert.equal(await page.locator('#source').inputValue(),'');
       assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('exile-tree-pob2-source-v1')).source),'preserve me');
+      // Regression values independently specified by upstream PoB2 0.26 tests:
+      // spec/System/TestTriggers_spec.lua, Cast on Dodge (Spark, level 20).
+      const triggerXml=fixtureXml.replace('mainActiveSkill="1" mainActiveSkillCalcs="1"','mainActiveSkill="2" mainActiveSkillCalcs="2"')
+        .replace('<Gem nameSpec="Fireball" level="10" quality="0" enabled="true" count="1"/>',
+          '<Gem nameSpec="Cast on Dodge" level="20" quality="0" enabled="true" count="1"/><Gem nameSpec="Spark" level="20" quality="0" enabled="true" count="1"/>');
+      async function loadRegression(xml){
+        await page.locator('#source').fill(xml);
+        await page.locator('#load').click();
+        await page.waitForFunction(()=>!document.querySelector('#load').disabled&&(document.querySelector('#status').dataset.error==='true'||document.querySelector('#status').textContent.startsWith('PoB2 계산 완료')),null,{timeout:180000});
+        assert.match(await page.locator('#status').innerText(),/^PoB2 계산 완료/);
+        return await page.locator('#calc-raw-values').evaluate(el=>Object.fromEntries([...el.querySelectorAll('tr')].map(row=>[row.children[0].title,Number(row.children[2].dataset.rawValue)])));
+      }
+      const near=(key,actual,expected)=>assert(Number.isFinite(actual)&&Math.abs(actual-expected)<=Math.max(1e-9,Math.abs(expected)*1e-9),name+': '+key+' expected '+expected+' got '+actual);
+      const trigger=await loadRegression(triggerXml);
+      near('MaxEnergy',trigger.MaxEnergy,70);
+      near('EnergyPerSecond',trigger.EnergyPerSecond,2*1.57*4);
+      near('SkillTriggerRate',trigger.SkillTriggerRate,4/23);
+      near('Speed',trigger.Speed,trigger.SkillTriggerRate);
+      assert.match(await page.locator('#calc-skill-info').innerText(),/발동형/);
+      console.log(name+': upstream Cast on Dodge regression passed: '+JSON.stringify({MaxEnergy:trigger.MaxEnergy,EnergyPerSecond:trigger.EnergyPerSecond,SkillTriggerRate:trigger.SkillTriggerRate,Speed:trigger.Speed}));
+      // spec/System/TestDefence_spec.lua: redirected increased ES applies to Ward.
+      const wardXml=fixtureXml.replace('</PathOfBuilding2>', '<Config activeConfigSet="1"><ConfigSet id="1"><CustomModifierBlock enabled="true">+100 to maximum Runic Ward\n100% increased maximum Runic Ward\n100% increased maximum Energy Shield\nIncreases and Reductions to maximum Energy Shield instead apply to Ward</CustomModifierBlock></ConfigSet></Config></PathOfBuilding2>');
+      const ward=await loadRegression(wardXml);
+      near('Ward',ward.Ward,300);
+      console.log(name+': upstream redirected Runic Ward regression passed: '+ward.Ward);
+      await page.locator('#reset').click();
       assert.deepEqual(errors,[]);
       console.log(name+': PoB WASM calculation, XML round-trip and reset passed');
     }finally{await browser.close();}

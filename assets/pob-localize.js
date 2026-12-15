@@ -41,6 +41,7 @@ const fields={
   'Maximum Life':'최대 생명력','Maximum Mana':'최대 마나'
 };
 const metricKeys={
+  MaxEnergy:'최대 에너지',EnergyPerSecond:'초당 에너지 획득량',SkillTriggerRate:'초당 스킬 발동 횟수',TriggerRateCap:'최대 발동 빈도',
   CombinedDPS:"명중·지속 피해 합계 DPS",
   AverageDamage:"평균 피해",
   TotalMin:"최소 피해",
@@ -325,7 +326,7 @@ const breakdownLabels={
   'resistance':'저항','penetration':'관통','resistance ignored':'저항 무시',
   'negative resistance unaffected by penetration':'음수 저항은 관통의 영향을 받지 않음',
   'increased/reduced damage taken':'받는 피해 증가/감소','more/less damage taken':'받는 피해 증폭/감폭',
-  'Effective resistance:':'유효 저항:','Effective DPS modifier:':'유효 DPS 배율:',
+  'DPS reported assuming Self-Cast':'직접 시전하는 것으로 가정한 DPS입니다.','Effective resistance:':'유효 저항:','Effective DPS modifier:':'유효 DPS 배율:',
   'Contribution from Non-crits:':'비치명타 기여분:','Contribution from Crits:':'치명타 기여분:',
   'Effective DoT Multiplier:':'유효 지속 피해 배율:',
   'dot multiplier for non-crits':'비치명타 지속 피해 배율','dot multiplier for crits':'치명타 지속 피해 배율',
