@@ -888,6 +888,143 @@ try{
         assert(moreBuildup.buildup>base.buildup,'additional freeze buildup not applied');
         return {base,longer,moreBuildup};
       });
+      // CalcOffence.lua: destination resistance mitigates ailments, but hit
+      // penetration does not. AilmentMagnitude scales the source independently.
+      const dotOf=(stats,type)=>stats['Total'+type+'DPS']??stats[type+'DPS']??0;
+      const dotSum=stats=>Math.min(35791394,(stats.TotalDot??0)+dotOf(stats,'Poison')+(stats.CausticGroundDPS??0)+dotOf(stats,'Ignite')+(stats.BurningGroundDPS??0)+dotOf(stats,'Bleed')+(stats.CorruptingBloodDPS??0)+(stats.DecayDPS??0));
+      const assertCombined=(stats,label)=>{
+        near(label+' total DoT',stats.TotalDotDPS,dotSum(stats));
+        near(label+' combined DPS',(stats.CombinedDPS),(stats.TotalDPS+(stats.ImpaleDPS??0)+stats.TotalDotDPS)*Math.max(1,stats.CullMultiplier??1)*(stats.ReservationDpsMultiplier??1));
+      };
+      await auditCase('Ignite magnitude, resistance and hit penetration',async()=>{
+        const mods='Never deal Critical Hits\n100% chance to Ignite';
+        const inputs=res=>enemyType('None')+'<Input name="enemyFireResist" number="'+res+'"/>';
+        const base=await scaledSpell(mods,inputs(0));
+        const resist=await scaledSpell(mods,inputs(40));
+        const pen=await scaledSpell(mods+'\nPenetrates 20% Fire Resistance',inputs(40));
+        const increased=await scaledSpell(mods+'\n100% increased Magnitude of Ignite',inputs(0));
+        assert(dotOf(base,'Ignite')>0,'fixture must ignite');
+        near('ignite resistance',dotOf(resist,'Ignite'),dotOf(base,'Ignite')*.6);
+        near('penetration does not change ignite DPS',dotOf(pen,'Ignite'),dotOf(resist,'Ignite'));
+        near('ignite magnitude scales DPS',dotOf(increased,'Ignite'),dotOf(base,'Ignite')*increased.IgniteMagnitudeEffect/base.IgniteMagnitudeEffect);
+        assert(dotOf(increased,'Ignite')>dotOf(base,'Ignite'),'ignite magnitude modifier missing');
+        assert(pen.FireEffMult>resist.FireEffMult,'hit penetration modifier missing');
+        for(const [label,stats] of [['base',base],['resist',resist],['pen',pen],['magnitude',increased]])assertCombined(stats,label);
+        return {base:dotOf(base,'Ignite'),resist:dotOf(resist,'Ignite'),pen:dotOf(pen,'Ignite'),magnitude:dotOf(increased,'Ignite')};
+      });
+      // Physical damage can contribute to poison and bleed; poison uses chaos
+      // resistance, while bleed does not. Isolate using a fixed physical spell roll.
+      for(const [type,chance,modifier] of [['Poison','100% chance to Poison on Hit','100% increased Magnitude of Poison'],['Bleed','100% chance to cause Bleeding on Hit','100% increased Magnitude of Bleeding']]){
+        await auditCase(type+' source scope, magnitude and combined DPS',async()=>{
+          const physWand=wand.replace('Adds 2 to 2','Adds 100 to 100');
+          const dotFixture=(extra='',chaos=0)=>itemXml([[1,physWand]],[['Weapon 1',1]],'<Config activeConfigSet="1"><ConfigSet id="1">'+enemyType('None')+'<Input name="enemyChaosResist" number="'+chaos+'"/><CustomModifierBlock enabled="true">Never deal Critical Hits\n'+chance+'\n'+extra+'</CustomModifierBlock></ConfigSet></Config>');
+          const base=await loadRegression(dotFixture());
+          const magnitude=await loadRegression(dotFixture(modifier));
+          const resisted=await loadRegression(dotFixture('',40));
+          assert(dotOf(base,type)>0,type+' fixture did not inflict ailment');
+          assert(magnitude[type+'MagnitudeEffect']>base[type+'MagnitudeEffect'],type+' magnitude modifier missing');
+          near(type+' magnitude scaling',dotOf(magnitude,type),dotOf(base,type)*magnitude[type+'MagnitudeEffect']/base[type+'MagnitudeEffect']);
+          near(type+' chaos resistance scope',dotOf(resisted,type),dotOf(base,type)*(type==='Poison'?.6:1));
+          for(const [label,stats] of [['base',base],['magnitude',magnitude],['resisted',resisted]])assertCombined(stats,type+' '+label);
+          return {base:dotOf(base,type),magnitude:dotOf(magnitude,type),resisted:dotOf(resisted,type)};
+        });
+      }
+      // Native Full DPS selects only explicitly included groups and sums hit
+      // DPS; disable ailments to isolate aggregation from strongest DoT rules.
+      await auditCase('Full DPS included groups, selection and restore',async()=>{
+        const noAilments='Never deal Critical Hits\nCannot inflict Elemental Ailments';
+        const base=spellFixture(noAilments,enemyType('None'));
+        const fireGroup=group(gem('Fireball',10),1);
+        const sparkGroup=group(gem('Spark',10),1);
+        const build=groups=>base.replace(/<Skill enabled="true"[\s\S]*?<\/Skill>/,groups);
+        const fire=await loadRegression(build(fireGroup));
+        const spark=await loadRegression(build(sparkGroup));
+        const bothXml=build(fireGroup+sparkGroup);
+        const both=await loadRegression(bothXml);
+        const second=await loadRegression(bothXml.replace('mainSocketGroup="1"','mainSocketGroup="2"'));
+        const excluded=await loadRegression(build(fireGroup+sparkGroup.replace('includeInFullDPS="true"','includeInFullDPS="false"')));
+        const restored=await loadRegression(bothXml);
+        assert(fire.FullDPS>0&&spark.FullDPS>0,'single skill Full DPS must be positive');
+        near('fire single full DPS',fire.FullDPS,fire.TotalDPS);
+        near('spark single full DPS',spark.FullDPS,spark.TotalDPS);
+        near('sum of included skills',both.FullDPS,fire.FullDPS+spark.FullDPS);
+        near('selected skill does not change Full DPS',second.FullDPS,both.FullDPS);
+        near('excluded skill not counted',excluded.FullDPS,fire.FullDPS);
+        near('restored full DPS',restored.FullDPS,both.FullDPS);
+        return {fire:fire.FullDPS,spark:spark.FullDPS,both:both.FullDPS,excluded:excluded.FullDPS};
+      });
+      // Compare charge-bound modifiers to equivalent unconditional ones
+      // rather than assuming charges have PoE1 inherent bonuses.
+      for(const charge of ['Power','Frenzy','Endurance']){
+        await auditCase(charge+' charge multiplier and configuration restore',async()=>{
+          const mods='10% increased Damage per '+charge+' Charge';
+          const inputs=(enabled,count)=>'<Input name="use'+charge+'Charges" boolean="'+enabled+'"/><Input name="override'+charge+'Charges" number="'+count+'"/>';
+          const off=await scaledSpell(mods,inputs(false,2));
+          const on=await scaledSpell(mods,inputs(true,2));
+          const direct=await scaledSpell('20% increased Damage',inputs(true,2));
+          const restored=await scaledSpell(mods,inputs(false,2));
+          near(charge+' disabled count',off[charge+'Charges'],0);
+          near(charge+' enabled count',on[charge+'Charges'],2);
+          near(charge+' per-charge damage equals direct INC',on.FireStoredHitMin,direct.FireStoredHitMin);
+          near(charge+' charge damage delta',on.FireStoredHitMin,off.FireStoredHitMin+20);
+          near(charge+' restore',restored.FireStoredHitMin,off.FireStoredHitMin);
+          return {off:off.FireStoredHitMin,on:on.FireStoredHitMin,count:on[charge+'Charges']};
+        });
+      }
+      await auditCase('maximum charge threshold',async()=>{
+        const mods='50% increased Damage while at maximum Power Charges';
+        const off=await scaledSpell(mods,'<Input name="usePowerCharges" boolean="false"/>');
+        const on=await scaledSpell(mods,'<Input name="usePowerCharges" boolean="true"/>');
+        assert(on.PowerChargesMax>0,'missing maximum power charges');
+        near('maximum charge count',on.PowerCharges,on.PowerChargesMax);
+        near('maximum charge condition',on.FireStoredHitMin,off.FireStoredHitMin+50);
+        return {max:on.PowerChargesMax,off:off.FireStoredHitMin,on:on.FireStoredHitMin};
+      });
+      // CalcOffence.lua rounds each reduction stage before dividing by cost
+      // efficiency. Compare raw 35-mana level-10 Fireball fixture to exact
+      // stage-by-stage expectations; the unchanged skill has no support cost.
+      await auditCase('mana cost INC RED MORE LESS and efficiency',async()=>{
+        const base=await loadRegression(spellFixture(''));
+        assert(Number.isFinite(base.ManaCost)&&base.ManaCost>0,'missing baseline mana cost');
+        const reduced=await loadRegression(spellFixture('20% increased Mana Cost\n50% reduced Mana Cost'));
+        const less=await loadRegression(spellFixture('20% increased Mana Cost\n50% reduced Mana Cost\n20% less Mana Cost'));
+        const efficient=await loadRegression(spellFixture('20% increased Mana Cost\n50% reduced Mana Cost\n20% less Mana Cost\n25% increased Mana Cost Efficiency'));
+        const afterInc=Math.ceil(base.ManaCost*.7),afterLess=Math.ceil(afterInc*.8);
+        near('mana additive cost reduction',reduced.ManaCost,afterInc);
+        near('mana multiplicative cost reduction',less.ManaCost,afterLess);
+        near('mana cost efficiency divisor',efficient.ManaCost,roundNative(afterLess/1.25));
+        near('cost modifiers do not change hit damage',efficient.FireStoredHitMin,base.FireStoredHitMin);
+        return {base:base.ManaCost,reduced:reduced.ManaCost,less:less.ManaCost,efficient:efficient.ManaCost};
+      });
+      // CoA has a fixed 100 Spirit reservation at quality zero. Use an
+      // explicit available pool and verify the rounded efficiency divisor.
+      await auditCase('Spirit reservation efficiency and disabled restoration',async()=>{
+        const spiritFixture=(mods,enabled=true)=>coaXml.replace('</ConfigSet>','<CustomModifierBlock enabled="true">+200 to Spirit\n'+mods+'</CustomModifierBlock></ConfigSet>')
+          .replace('mainSocketGroup="2"','mainSocketGroup="1"')
+          .replace(group(gem('Cast on Elemental Ailment')+gem('Comet'),2),group(gem('Cast on Elemental Ailment')+gem('Comet'),2).replace('enabled="true"','enabled="'+enabled+'"'));
+        const base=await loadRegression(spiritFixture(''));
+        const efficient=await loadRegression(spiritFixture('25% increased Spirit Reservation Efficiency'));
+        const disabled=await loadRegression(spiritFixture('25% increased Spirit Reservation Efficiency',false));
+        near('CoA reserves base spirit',base.SpiritReserved,100);
+        near('CoA reservation efficiency',efficient.SpiritReserved,80);
+        near('disabled CoA reservation',disabled.SpiritReserved,0);
+        for(const stats of [base,efficient,disabled])near('Spirit pool balance',stats.SpiritUnreserved,stats.Spirit-stats.SpiritReserved);
+        return {total:base.Spirit,reservation:[base.SpiritReserved,efficient.SpiritReserved,disabled.SpiritReserved]};
+      });
+      // Upstream TestTriggers_spec.lua checks that combining a cold source
+      // with gained lightning adds Shock energy to Freeze energy. Use the
+      // existing source selection and actual native source rates.
+      await auditCase('CoA combined Freeze and Shock source',async()=>{
+        const base=await loadRegression(freezeFixture('300% increased Freeze Buildup'));
+        const mixed=await loadRegression(freezeFixture('300% increased Freeze Buildup\nGain 100% of Damage as Extra Lightning Damage'));
+        const source=await readSource();
+        assert(source.ShockChance>0&&source.FreezeBuildupAvg>0,'mixed source must inflict both ailments');
+        assert(mixed.EnergyPerSecond>base.EnergyPerSecond,'mixed ailment energy must exceed cold-only energy');
+        near('mixed meta maximum energy unchanged',mixed.MaxEnergy,base.MaxEnergy);
+        const restored=await loadRegression(freezeFixture('300% increased Freeze Buildup'));
+        near('mixed source cache restored',restored.EnergyPerSecond,base.EnergyPerSecond);
+        return {cold:base.EnergyPerSecond,mixed:mixed.EnergyPerSecond,restored:restored.EnergyPerSecond,shockChance:source.ShockChance};
+      });
       console.log(name+': comprehensive formula audit '+JSON.stringify({failed:matrixFailures.length,errors:matrixFailures.map(e=>e.message)}));
       // Real 1.0 passive ID from the repository tree: Electric Amplification.
       await loadRegression(fixtureXml);
