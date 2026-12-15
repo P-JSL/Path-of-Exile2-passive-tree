@@ -251,6 +251,61 @@ try{
       const ward=await loadRegression(wardXml);
       near('Ward',ward.Ward,300);
       console.log(name+': upstream redirected Runic Ward regression passed: '+ward.Ward);
+      // XML mixed content regression: editing raw item text must not erase
+      // ModRange or item variant metadata (native ItemsTab:Load/Save contract).
+      const mixed=await page.evaluate(async()=>{
+        const {getItemRaw,setItemRaw}=await import('./assets/pob-item-xml.js');
+        const doc=new DOMParser().parseFromString('<Item id="5" variant="2">Original<ModRange id="1" range="0.75"/></Item>','application/xml');
+        const item=doc.documentElement,range=item.querySelector('ModRange');
+        setItemRaw(item,'Edited');
+        return {raw:getItemRaw(item),variant:item.getAttribute('variant'),range:range.getAttribute('range'),same:item.querySelector('ModRange')===range};
+      });
+      assert.deepEqual(mixed,{raw:'Edited',variant:'2',range:'0.75',same:true});
+      const itemXml=(items,slots,config='')=>fixtureXml.replace('</PathOfBuilding2>',
+        '<Items activeItemSet="1">'+items.map(([id,raw])=>'<Item id="'+id+'">'+raw.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'</Item>').join('')+
+        '<ItemSet id="1" weaponSet="1">'+slots.map(([slot,id])=>'<Slot name="'+slot+'" itemId="'+id+'"/>').join('')+'</ItemSet></Items>'+config+'</PathOfBuilding2>');
+      const customMods=text=>'<Config activeConfigSet="1"><ConfigSet id="1"><CustomModifierBlock enabled="true">'+text+'</CustomModifierBlock></ConfigSet></Config>';
+      // Native TestOffence_spec.lua: physical-to-cold conversion retains fractions.
+      const wand='Rarity: RARE\nConversion Test\nAttuned Wand\nImplicits: 0\nAdds 2 to 2 Physical Damage to Spells';
+      const converted=await loadRegression(itemXml([[1,wand]],[['Weapon 1',1]],customMods('25% of Physical Damage Converted to Cold Damage')));
+      near('PhysicalMinBase',converted.PhysicalMinBase,2);
+      near('ColdSummedMinBase',converted.ColdSummedMinBase,0.5);
+      console.log(name+': upstream fractional damage conversion passed');
+      // Native TestDefence_spec.lua: Geofri's Sanctuary fixes ES to Strength.
+      // Use the explicit 250% midpoint rather than relying on a mod range default.
+      const unique="Rarity: UNIQUE\nGeofri's Sanctuary\nRevered Vestments\nLeague: Runes of Aldur\nImplicits: 1\n+1% to all Maximum Elemental Resistances\n175% increased Armour\n+15% to all Elemental Resistances\nYour maximum Energy Shield is equal to 250% of your Strength\nMaximum Energy Shield cannot be Converted\nRegenerate 2 Life per second for every 10 Intelligence\nZealot's Oath";
+      const uniqueBase=await loadRegression(itemXml([[1,unique]],[['Body Armour',1]]));
+      near('Geofri ES',uniqueBase.EnergyShield,Math.floor(uniqueBase.Str*2.5+0.5));
+      assert(uniqueBase.EnergyShield>0,name+': unique armour not applied');
+      const uniqueConvert=await loadRegression(itemXml([[1,unique]],[['Body Armour',1]],customMods('Converts all Energy Shield to Mana')));
+      near('Geofri non-convertible ES',uniqueConvert.EnergyShield,uniqueBase.EnergyShield);
+      near('Geofri unchanged Mana',uniqueConvert.Mana,uniqueBase.Mana);
+      console.log(name+': upstream unique armour protection passed: ES '+uniqueBase.EnergyShield);
+      // Source-backed equipment jewel slot from TestCompareItemJewels_spec.lua.
+      const garment='Rarity: Rare\nSix Socket Body\nGarment\nSockets: J J\nImplicits: 0';
+      const jewel='Rarity: Rare\nSocketed Gleam\nSapphire\nImplicits: 0\n+10 to Intelligence';
+      const noJewel=await loadRegression(itemXml([[1,garment],[2,jewel]],[['Body Armour',1]]));
+      const withJewel=await loadRegression(itemXml([[1,garment],[2,jewel]],[['Body Armour',1],['Body Armour Jewel Socket 1',2]]));
+      near('socketed jewel Intelligence',withJewel.Int,noJewel.Int+10);
+      const jewelInput=page.locator('#items textarea[data-item-id="2"]');
+      await jewelInput.locator('..').locator('summary').click();
+      const rawJewel=await jewelInput.inputValue();
+      assert.match(rawJewel,/\+10 to Intelligence/);
+      await jewelInput.fill(rawJewel.replace('+10 to Intelligence','+15 to Intelligence'));
+      assert(await page.locator('#workspace').evaluate(el=>el.classList.contains('dirty')));
+      await page.locator('#recalc').click();
+      await page.waitForFunction(()=>!document.querySelector('#recalc').disabled&&(document.querySelector('#status').dataset.error==='true'||document.querySelector('#status').textContent.startsWith('PoB2 계산 완료')),null,{timeout:180000});
+      assert.match(await page.locator('#status').innerText(),/^PoB2 계산 완료/);
+      const editedInt=Number(await page.locator('#calc-raw-values tr').filter({has:page.locator('th[title="Int"]')}).locator('td[data-raw-value]').getAttribute('data-raw-value'));
+      near('edited socketed jewel Intelligence',editedInt,noJewel.Int+15);
+      const jewelSaved=await page.locator('#xml').inputValue();
+      const jewelInfo=await page.evaluate(xml=>{
+        const d=new DOMParser().parseFromString(xml,'application/xml');
+        return {slot:d.querySelector('ItemSet Slot[name="Body Armour Jewel Socket 1"]')?.getAttribute('itemId'),raw:d.querySelector('Items Item[id="2"]')?.textContent};
+      },jewelSaved);
+      assert.equal(jewelInfo.slot,'2',name+': jewel slot lost on export');
+      assert.match(jewelInfo.raw,/\+15 to Intelligence/);
+      console.log(name+': socketed jewel calculation/edit/export passed: '+noJewel.Int+' -> '+withJewel.Int+' -> '+editedInt);
       await page.locator('#reset').click();
       assert.deepEqual(errors,[]);
       console.log(name+': PoB WASM calculation, XML round-trip and reset passed');

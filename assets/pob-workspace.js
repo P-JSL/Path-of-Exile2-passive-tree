@@ -1,4 +1,5 @@
 import {decodePobCode,parsePobXml} from './pob-import.js';
+import {getItemRaw,setItemRaw} from './pob-item-xml.js';
 import {localizePobMetric,localizeCalculatedMetric,localizePobName,formatPobValue,localizeBreakdownText,breakdownArray,breakdownTables} from './pob-localize.js';
 import {BRIDGE as PIN,POB,ENGINE_BASE as base} from './pob-live.js';
 
@@ -126,14 +127,14 @@ function renderEditors(){
   }
   const itemRows=[];
   for(const item of children(items,'Item')){
-    const raw=item.textContent||'', id=item.getAttribute('id');
+    const raw=getItemRaw(item), id=item.getAttribute('id');
     const details=el('details',undefined,'editor');
     const first=raw.trim().split(/\r?\n/).filter(s=>s&&!s.startsWith('Rarity:'))[0]||id;
     const title=[...(slots.get(id)||[]),name(first)].filter(Boolean).join(' · ');
     details.append(el('summary',title));
-    const input=el('textarea');input.rows=6;input.value=raw;
+    const input=el('textarea');input.rows=6;input.value=raw;input.dataset.itemId=id;
     input.setAttribute('aria-label','장비 '+title);
-    input.oninput=()=>{item.textContent=input.value;setDirty(true);};
+    input.oninput=()=>{setItemRaw(item,input.value);setDirty(true);};
     details.append(input);itemRows.push(details);
   }
   $('items').replaceChildren(...itemRows);
