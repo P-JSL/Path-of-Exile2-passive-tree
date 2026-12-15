@@ -305,3 +305,59 @@ export function localizeCalculatedMetric(key,language='ko',dict={}){
   const label=localizePobMetric(key,language,dict);
   return language==='ko'&&!/[가-힣]/.test(label)?'기타 능력치 ('+key+')':label;
 }
+
+
+// Exact labels from PoB CalcBreakdown / CalcBreakdownControl, not new formulas.
+const breakdownLabels={
+  'Base':'기본값','Inc/red':'증가/감소','More/less':'증폭/감폭','Total':'합계',
+  'Source':'출처','Source Name':'출처 명칭','Name':'명칭','Value':'값','Stat':'능력치',
+  'Skill':'스킬','Skill types':'스킬 유형','Notes':'비고','Count':'개수',
+  'Reservation':'점유','Efficiency':'효율','Efficiency More/less':'효율 증폭/감폭',
+  'MCM':'소모량 배율 (MCM)','From':'변환 전 피해 유형','Converted Damage':'변환된 피해',
+  'Conversion':'변환','Damage Type':'피해 유형','Hit Dmg':'명중 피해','Crit Dmg':'치명타 피해',
+  'Hit Share':'명중 피해 비중','Leechable Dmg':'흡수 가능한 피해','Leech %':'흡수 비율',
+  'Base Leech':'기본 흡수량','base':'기본값','increased/reduced':'증가/감소',
+  'more/less':'증폭/감폭','multiplier':'배율','rate modifier':'속도 보정',
+  'base damage per second':'기본 초당 피해','effective DPS modifier':'유효 DPS 배율',
+  'aura effect modifier':'오라 효과 배율','base radius':'기본 반경',
+  'square root of area of effect modifier':'효과 범위 배율의 제곱근',
+  'final radius modifier':'최종 반경 배율','physical damage reduction':'물리 피해 감소',
+  'resistance':'저항','penetration':'관통','resistance ignored':'저항 무시',
+  'negative resistance unaffected by penetration':'음수 저항은 관통의 영향을 받지 않음',
+  'increased/reduced damage taken':'받는 피해 증가/감소','more/less damage taken':'받는 피해 증폭/감폭',
+  'Effective resistance:':'유효 저항:','Effective DPS modifier:':'유효 DPS 배율:',
+  'Contribution from Non-crits:':'비치명타 기여분:','Contribution from Crits:':'치명타 기여분:',
+  'Effective DoT Multiplier:':'유효 지속 피해 배율:',
+  'dot multiplier for non-crits':'비치명타 지속 피해 배율','dot multiplier for crits':'치명타 지속 피해 배율',
+  'portion of instances created by non-crits':'비치명타로 생성된 인스턴스 비율',
+  'portion of instances created by crits':'치명타로 생성된 인스턴스 비율',
+  'non-inverted hit after penetration':'관통 적용 후 비반전 명중',
+  'inverted hit after penetration':'관통 적용 후 반전 명중',
+  'expected roll':'기댓값 굴림','min + (max - min) x expected roll':'최소 + (최대 - 최소) x 기댓값 굴림',
+  'per second':'초당','Physical':'물리','Fire':'화염','Cold':'냉기','Lightning':'번개','Chaos':'카오스',
+  'Item':'아이템','Tree':'패시브 트리','MainHand':'주무기','OffHand':'보조무기','Minion':'소환수'
+};
+export function localizeBreakdownText(value,dict={}){
+  const clean=String(value??'').replace(/\^x[0-9a-f]{6}|\^[0-9]/gi,'');
+  if(Object.hasOwn(breakdownLabels,clean))return breakdownLabels[clean];
+  if(typeof dict.ui?.[clean]==='string'&&dict.ui[clean])return dict.ui[clean];
+  // Preserve all numeric expressions and translate only exact known annotations.
+  let out=clean.replace(/\(([^()]*)\)/g,(whole,label)=>Object.hasOwn(breakdownLabels,label)?'('+breakdownLabels[label]+')':whole);
+  out=out.replace(/ per second$/,' 초당').replace(/^Enemy resistance:/,'적 저항:').replace(/^Enemy physical damage reduction:/,'적 물리 피해 감소:');
+  return out;
+}
+export function breakdownArray(value){
+  if(!value||typeof value!=='object')return [];
+  return Object.keys(value).filter(k=>/^[1-9]\d*$/.test(k)).sort((a,b)=>Number(a)-Number(b)).map(k=>value[k]);
+}
+export function breakdownTables(value){
+  if(!value||typeof value!=='object')return [];
+  const columns=pairs=>pairs.map(([label,key])=>({label,key}));
+  const result=[];
+  const add=(label,rows,cols)=>{const entries=breakdownArray(rows);if(entries.length&&cols.length)result.push({label,rows:entries,columns:cols});};
+  add(value.label||'계산 내역',value.rowList,breakdownArray(value.colList).filter(c=>c&&typeof c.key==='string'));
+  add('점유',value.reservations,columns([['Skill','skillName'],['Base','base'],['MCM','mult'],['More/less','more'],['Inc/red','inc'],['Efficiency','efficiency'],['Efficiency More/less','efficiencyMore'],['Count','count'],['Reservation','total']]));
+  add('피해 유형별 계산',value.damageTypes,columns([['From','source'],['Base','base'],['Inc/red','inc'],['More/less','more'],['Converted Damage','convSrc'],['Total','total'],['Conversion','convDst']]));
+  add('출처별 계산',value.slots,columns([['Base','base'],['Inc/red','inc'],['More/less','more'],['Total','total'],['Source','source'],['Name','sourceName']]));
+  return result;
+}

@@ -39,6 +39,7 @@ try{
     try{
 
       // Exercise the actual planner with node sprite requests explicitly forbidden.
+      let comparedBeforeEvasion;
       const treePage=await browser.newPage(opts);
       treePage.on('console',msg=>{if(msg.type()==='error'||msg.text().includes('[Lua]'))console.log(name+' tree: '+msg.text());});
       try{
@@ -87,6 +88,7 @@ try{
             void calculator.start(xml,0,[50459],{ids:[50459,56651],attributes:{},attributeIds:[]});
           });
         },fixtureXml);
+        comparedBeforeEvasion=compared.before.Evasion;
         assert.equal(compared.before.Evasion,compared.initial.Evasion,name+': baseline not equal to original plan');
         assert(compared.after.Evasion>compared.before.Evasion,name+': real +16 evasion node did not increase evasion');
         console.log('Live 1.0 passive comparison '+name+': Evasion '+compared.before.Evasion+' -> '+compared.after.Evasion+'; baseline retained');
@@ -142,6 +144,11 @@ try{
       await originalBreakdown.waitFor({state:'visible',timeout:10000});
       assert.equal(await originalBreakdown.innerText(),originalText,name+': breakdown changed after reopening');
       assert.equal(await lifeBreakdown.locator('pre').count(),1,name+': duplicate breakdown after reopening');
+      assert(await lifeBreakdown.locator('.calc-readable').count()===1,name+': missing readable calculation view');
+      assert(await lifeBreakdown.locator('th').filter({hasText:'기본값'}).count()>0,name+': missing localized calculation table');
+      const workspaceBaseline=await page.locator('#calc-raw-values').evaluate(el=>Object.fromEntries([...el.querySelectorAll('tr')].map(row=>[row.children[0].title,row.children[2].textContent])));
+      assert.equal(Number(workspaceBaseline.Evasion.replaceAll(',','')),comparedBeforeEvasion,name+': live and workspace Evasion differ');
+      assert.match(detailStatus,/계산 근거/,name+': missing breakdown status');
       console.log(name+': raw MAIN and original CALCS breakdown passed; '+detailStatus);
       const exported=await page.locator('#xml').inputValue();
       assert.match(exported,/<PathOfBuilding2[\s>]/);
@@ -161,6 +168,8 @@ try{
       await page.locator('#xml-apply').click();
       await page.waitForFunction(()=>!document.querySelector('#xml-apply').disabled&&(document.querySelector('#status').dataset.error==='true'||document.querySelector('#status').textContent.startsWith('PoB2 계산 완료')),null,{timeout:180000});
       assert.match(await page.locator('#status').innerText(),/^PoB2 계산 완료/);
+      const roundTripValues=await page.locator('#calc-raw-values').evaluate(el=>Object.fromEntries([...el.querySelectorAll('tr')].map(row=>[row.children[0].title,row.children[2].textContent])));
+      for(const key of ['Life','Evasion','TotalDPS','CritChance','TotalEHP'])if(Object.hasOwn(workspaceBaseline,key))assert.equal(roundTripValues[key],workspaceBaseline[key],name+': XML round-trip changed '+key);
       await page.locator('#reset').click();
       assert.equal(await page.locator('#workspace').isVisible(),false);
       assert.equal(await page.locator('#source').inputValue(),'');

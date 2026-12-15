@@ -1,5 +1,5 @@
 import {decodePobCode,parsePobXml} from './pob-import.js';
-import {localizePobMetric,localizeCalculatedMetric,localizePobName,formatPobValue} from './pob-localize.js';
+import {localizePobMetric,localizeCalculatedMetric,localizePobName,formatPobValue,localizeBreakdownText,breakdownArray,breakdownTables} from './pob-localize.js';
 import {BRIDGE as PIN,POB,ENGINE_BASE as base} from './pob-live.js';
 
 const $=id=>document.getElementById(id);
@@ -239,6 +239,45 @@ function renderRawOutput(){
   }
   target.replaceChildren(frag);
 }
+
+function renderBreakdownContent(entry){
+  const block=el('div',undefined,'calc-readable');
+  const translate=value=>{
+    if(value===false||value===undefined||value===null)return '—';
+    if(typeof value==='number')return formatPobValue(String(value),'ko');
+    if(typeof value==='object')return JSON.stringify(value);
+    return localizeBreakdownText(value,dictionary);
+  };
+  const lines=breakdownArray(entry).filter(v=>typeof v==='string'||typeof v==='number');
+  if(lines.length){
+    const steps=el('div',undefined,'calc-steps');
+    for(const line of lines){
+      const row=el('div',translate(line));row.title=String(line);steps.append(row);
+    }
+    block.append(steps);
+  }
+  for(const spec of breakdownTables(entry)){
+    const wrap=el('div',undefined,'calc-table-wrap');
+    const table=el('table',undefined,'calc-raw-table'),head=el('thead'),heading=el('tr'),body=el('tbody');
+    for(const c of spec.columns){const th=el('th',translate(c.label||c.key));th.title=String(c.label||c.key);heading.append(th);}
+    head.append(heading);table.append(head,body);
+    for(const row of spec.rows){
+      const tr=el('tr');
+      for(const col of spec.columns){
+        const v=row?.[col.key]??(col.key==='sourceName'?row?.item?.name:undefined);
+        const td=el('td',translate(v));if(v!==undefined&&v!==null)td.title=String(v);tr.append(td);
+      }
+      body.append(tr);
+    }
+    wrap.append(table);block.append(el('h4',translate(spec.label)),wrap);
+  }
+  if(!block.children.length)block.append(el('p','이 항목은 원본 구조화 데이터로 확인하세요.'));
+  if(typeof entry?.footer==='string')block.append(el('p',translate(entry.footer)));
+  block.append(el('p','아래는 번역·표시 가공 전 PoB2 원본 데이터입니다.'));
+  block.append(el('pre',JSON.stringify(entry,null,2),'calc-detail-pre'));
+  return block;
+}
+
 function renderCalculationDetails(){
   const result=calculationDetails;if(!result)return;
   const query=$('calc-detail-search').value.trim().toLowerCase(), frag=document.createDocumentFragment();
@@ -249,11 +288,11 @@ function renderCalculationDetails(){
     const value=result.values?.[key];const summary=el('summary',label+' ('+key+')'+(value===undefined?'':' · '+formatPobValue(String(value),'ko')));
     d.append(summary);
     // Only render the potentially long engine-authored data when expanded.
-    d.addEventListener('toggle',()=>{if(d.open&&d.children.length===1)d.append(el('pre',JSON.stringify(result.entries[key],null,2),'calc-detail-pre'));});
+    d.addEventListener('toggle',()=>{if(d.open&&d.children.length===1)d.append(renderBreakdownContent(result.entries[key]));});
     frag.append(d);
   }
   $('calc-detail-entries').replaceChildren(frag);
-  $('calc-detail-status').textContent='CALCS · 스킬 그룹 '+result.calcSocketGroup+' / MAIN '+result.mainSocketGroup+' · '+result.buffMode+' · '+Object.keys(result.entries||{}).length+'개 계산 근거'+(result.omitted?' · 직렬화 제외/제한 '+result.omitted+'건':'');
+  $('calc-detail-status').textContent='CALCS · 스킬 그룹 '+result.calcSocketGroup+' / MAIN '+result.mainSocketGroup+' · '+result.buffMode+' · '+Object.keys(result.entries||{}).length+'개 계산 근거'+(result.helperFunctions?' · 실행용 함수 '+result.helperFunctions+'개 제외':'')+(result.omitted?' · 데이터 직렬화 제외/제한 '+result.omitted+'건':'');
 }
 $('calc-raw-search').oninput=renderRawOutput;
 $('calc-detail-search').oninput=renderCalculationDetails;

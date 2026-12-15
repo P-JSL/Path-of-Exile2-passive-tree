@@ -87,3 +87,19 @@ test('escaped newline PoB jewels keep every line when translated',()=>{
 test('all fixed bridge calculation metric labels are Korean',()=>{
   for(const key of ["CombinedDPS","AverageDamage","TotalMin","TotalMax","ManaCost","minionDps","activeMinionLimit","LifeLeechRate","LifeLeechGainRate","EnergyShieldRegen","EnergyShieldLeechRate","ManaLeechRate","Ward","SpellBlockChance","LifeRegenRecovery","NetLifeRegen","EnergyShieldRegenRecovery","NetEnergyShieldRegen","ManaRegenRecovery","NetManaRegen","PhysicalResist","EvadeChance","MeleeEvadeChance","EffectiveBlockChance","EffectiveSpellBlockChance","AttackDodgeChance","SpellDodgeChance","FireResistTotal","ColdResistTotal","LightningResistTotal","ChaosResistTotal","FireResistOverCap","ColdResistOverCap","LightningResistOverCap","ChaosResistOverCap","TotalEHP","TotalNumberOfHits","SecondMinimalMaximumHitTaken","PhysicalMaximumHitTaken","FireMaximumHitTaken","ColdMaximumHitTaken","LightningMaximumHitTaken","ChaosMaximumHitTaken","MovementSpeedMod","EffectiveMovementSpeedMod","EnergyShieldRecharge","Str","Dex","Int","LifeRecoverable","ManaRecoverable","ManaUnreservedPercent","LifeUnreservedPercent","SpiritUnreservedPercent","CritEffect"])assert.match(localizePobMetric(key,'ko',{}),/[가-힣]/,key);
 });
+
+
+test('CALCS labels translate exact source phrases without changing arithmetic',async()=>{
+  const {localizeBreakdownText,breakdownArray,breakdownTables}=await import('../assets/pob-localize.js');
+  assert.equal(localizeBreakdownText('x 1.25 ^8(increased/reduced)'),'x 1.25 (증가/감소)');
+  assert.equal(localizeBreakdownText('= 123.45'),'= 123.45');
+  assert.equal(localizeBreakdownText('Unknown 12% formula'),'Unknown 12% formula');
+  assert.deepEqual(breakdownArray({'10':'ten','2':'two',slots:{}}),['two','ten']);
+  const input={slots:{1:{base:7,total:'23.00',source:'Tree'}}};
+  const rows=breakdownTables(input);
+  assert.equal(rows[0].rows[0].base,7);
+  assert.equal(rows[0].rows[0].total,'23.00');
+  assert.equal(rows[0].columns[0].key,'base');
+  assert.equal(localizeBreakdownText(rows[0].columns[0].label),'기본값');
+  assert.deepEqual(input,{slots:{1:{base:7,total:'23.00',source:'Tree'}}});
+});
