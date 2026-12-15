@@ -158,6 +158,10 @@ function replaceOnce(before,after) {
 replaceOnce('fetch("/data/pob-lua.json")','fetch(new URL("./data/pob-lua.json", import.meta.url))');
 replaceOnce('import("../../wasm/lua.mjs")','import("./wasm/lua.mjs")');
 replaceOnce('return "/wasm/lua.wasm";','return new URL("./wasm/lua.wasm", import.meta.url).href;');
+// Build:Init calculates MAIN before its first OnFrame. Native OnFrame wipes
+// GlobalCache only when buildFlag is set; the skill UUID omits build/config
+// identity. Clear the old build's MAIN/CALCS/CALCULATOR caches before SetMode.
+replaceOnce('    mainObject.main:SetMode("BUILD", false, args.name or "Imported Build", args.xml)','    wipeGlobalCache()\n    mainObject.main:SetMode("BUILD", false, args.name or "Imported Build", args.xml)');
 replaceOnce('local frameOk, frameErr = pcall(runCallback, "OnFrame")','local frameOk, frameErr = pcall(runCallback, "OnFrame")\n  if not frameOk then return dkjson.encode({ error = tostring(frameErr) }) end');
 replaceOnce('print("BuildModList after config change (non-fatal): " .. tostring(modErr))','return dkjson.encode({ error = tostring(modErr) })');
 replaceOnce('print("OnFrame after config change (non-fatal): " .. tostring(err))','return dkjson.encode({ error = tostring(err) })');

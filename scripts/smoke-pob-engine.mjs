@@ -327,10 +327,21 @@ try{
       // A sufficiently long Freeze outlasts the threshold penalty.
       const longFreeze=await loadRegression(freezeFixture('300% increased Freeze Duration'));
       const longCold=freezeInputs(await readSource());
+      console.log(name+': long Freeze source inputs '+JSON.stringify(longCold));
+      near('long Freeze duration',longCold.duration,16);
       assert(longCold.duration>=14,name+': long Freeze must outlast penalty');
       const cycleHits=Math.ceil(longCold.duration*longCold.rate-1e-9)+Math.ceil(100/longCold.buildup-1e-9)-1;
       near('long Freeze energy',longFreeze.EnergyPerSecond,314*longCold.rate/cycleHits);
       console.log(name+': upstream long Freeze regression passed: '+JSON.stringify({duration:longCold.duration,cycleHits,energy:longFreeze.EnergyPerSecond}));
+      // Re-import the original build into the SAME worker: the source UUID is
+      // identical, so this catches stale results in either direction.
+      const restoredFreeze=await loadRegression(freezeFixture('300% increased Freeze Buildup'));
+      const restoredCold=freezeInputs(await readSource());
+      near('restored Freeze duration',restoredCold.duration,cold.duration);
+      near('restored Freeze buildup',restoredCold.buildup,cold.buildup);
+      near('restored Freeze energy',restoredFreeze.EnergyPerSecond,freeze.EnergyPerSecond);
+      near('restored Freeze trigger rate',restoredFreeze.SkillTriggerRate,freeze.SkillTriggerRate);
+      console.log(name+': same-worker Freeze cache isolation passed: '+cold.duration+' -> '+longCold.duration+' -> '+restoredCold.duration);
       // No trigger source: report native self-cast warning, not false proc DPS.
       const noSourceXml=fixtureXml.replace(/<Skill enabled="true"[\s\S]*?<\/Skill>/,group(gem('Cast on Critical')+gem('Comet'),2));
       await loadRegression(noSourceXml);
