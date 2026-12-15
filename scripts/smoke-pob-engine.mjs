@@ -536,12 +536,44 @@ try{
         const replacement=d.createElement('Item');replacement.setAttribute('id','1');replacement.textContent=raw;item.replaceWith(replacement);
         return new XMLSerializer().serializeToString(d);
       },{xml,raw});
-      const voranaXml=await historicXml(radiusXml,heroicRaw('Vorana'));
+      let voranaXml=await historicXml(radiusXml,heroicRaw('Vorana'));
       await loadRegression(voranaXml);
       console.log(name+': historic jewel OnFrame completed without optional conquest textures');
+      const historic=page.locator('#calc-skill-info [data-historic-socket="60735"]');
+      assert.equal(await historic.count(),1,name+': historic jewel parser or socket missing');
+      const initialHistoric=JSON.parse(await historic.getAttribute('data-historic-info'));
+      const expectedKeys=info=>Array.isArray(info.keystoneIds)?info.keystoneIds:[];
+      let expectedKeystoneIds=expectedKeys(initialHistoric);
+      let historicNodeId=60735;
+      if(!expectedKeystoneIds.length){
+        // A normal radius fixture need not contain any keystone. Select a
+        // reachable socket using the native precomputed radius, not a guess.
+        const candidates=JSON.parse(await historic.getAttribute('data-historic-candidates'));
+        const chosen=candidates.find(c=>c.radiusIndex===initialHistoric.radiusIndex&&c.keystoneIds.length);
+        assert(chosen,name+': no reachable historic socket with a keystone: '+JSON.stringify({initialHistoric,candidates}));
+        historicNodeId=chosen.nodeId;
+        await page.locator('#node-id').fill(String(historicNodeId));
+        await page.locator('#node-add').click();
+        await page.waitForFunction(()=>!document.querySelector('#node-add').disabled&&(document.querySelector('#status').dataset.error==='true'||document.querySelector('#status').textContent.startsWith('PoB2 계산 완료')),null,{timeout:180000});
+        assert.match(await page.locator('#status').innerText(),/^PoB2 계산 완료/);
+        voranaXml=await page.evaluate(({xml,target})=>{
+          const d=new DOMParser().parseFromString(xml,'application/xml'),spec=d.querySelector('Tree Spec');
+          if(!spec.getAttribute('nodes').split(',').includes(String(target)))throw Error('Historic socket allocation missing: '+target);
+          const socket=spec.querySelector('Sockets Socket[itemId="1"]');
+          if(!socket)throw Error('Original historic jewel missing');
+          socket.setAttribute('nodeId',String(target));
+          return new XMLSerializer().serializeToString(d);
+        },{xml:await page.locator('#xml').inputValue(),target:historicNodeId});
+        await loadRegression(voranaXml);
+        const moved=JSON.parse(await page.locator('#calc-skill-info [data-historic-socket="'+historicNodeId+'"]').getAttribute('data-historic-info'));
+        expectedKeystoneIds=expectedKeys(moved);
+        assert(expectedKeystoneIds.length>0,name+': selected historic socket has no native keystones');
+        assert(chosen.keystoneIds.every(id=>expectedKeystoneIds.includes(id)),name+': native candidate geometry changed');
+      }
+      console.log(name+': historic radius fixture '+JSON.stringify({initial:initialHistoric,nodeId:historicNodeId,expectedKeystoneIds}));
       const conquered=async()=>page.locator('#calc-skill-info [data-conquered-node-id]').evaluateAll(nodes=>nodes.map(n=>JSON.parse(n.dataset.conqueredKeystone)));
       const vorana=await conquered();
-      assert(vorana.length>0,name+': no keystones in historic jewel radius');
+      assert.deepEqual(vorana.map(k=>k.nodeId),expectedKeystoneIds,name+': native conquest differs from radius geometry');
       assert(vorana.every(k=>k.currentName==='Black Scythe Training'&&k.faction==='kalguur'&&k.variant===1),name+': unexpected Vorana replacement '+JSON.stringify(vorana));
       assert(vorana.every(k=>k.stats.includes('Gain no inherent bonus from Strength')&&k.stats.includes('1% increased Energy Shield per 2 Strength')));
       assert.equal(await page.locator('#calc-skill-info [data-conquest-warning="true"]').count(),1);

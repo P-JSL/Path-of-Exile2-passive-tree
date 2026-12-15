@@ -280,6 +280,14 @@ function renderRawOutput(){
     line.dataset.weaponSetContext=String(context.set);line.dataset.weaponSet=String(context.weaponSet);
     $('calc-skill-info').append(line);
   }
+  for(const socket of Array.isArray(rawOutput.historicSockets)?rawOutput.historicSockets:[]){
+    const ids=Array.isArray(socket.keystoneIds)?socket.keystoneIds:[];
+    const line=el('p','역사 주얼 소켓 #'+socket.nodeId+' · 반경 내 키스톤 '+ids.length+'개');
+    line.dataset.historicSocket=String(socket.nodeId);
+    line.dataset.historicInfo=JSON.stringify(socket);
+    line.dataset.historicCandidates=JSON.stringify(Array.isArray(rawOutput.historicSocketCandidates)?rawOutput.historicSocketCandidates:[]);
+    $('calc-skill-info').append(line);
+  }
   const conquest=rawOutput.conquestCoverage;
   if(conquest&&(conquest.normal||conquest.notable)){
     const line=el('p','역사 주얼 계산 제한: 원본 PoB2의 시드별 소형·주요 패시브 변환은 미완성입니다. 배분된 영향권 노드: 소형/능력치 '+conquest.allocatedNormal+'개, 주요 '+conquest.allocatedNotable+'개. 키스톤 변환은 아래 원본 계산 결과를 확인하세요.');
