@@ -133,3 +133,27 @@ test('native trigger annotations preserve numeric operands and unknown source te
   for(const [source,expected] of cases)assert.equal(localizeBreakdownText(source),expected,source);
   assert.equal(localizeBreakdownText('3.00 ^8(base Energy per Elemental Ailment from Spark)',d),'3.00 (원소 상태 이상당 기본 에너지 · 전기불꽃)');
 });
+
+test('native defence breakdown translates exact labels and preserves numeric operands',async()=>{
+  const {localizeBreakdownText,localizePobMetric}=await import('../assets/pob-localize.js');
+  const cases=[
+    ['Armour contributing to reduction: 12500','피해 감소에 적용되는 방어도: 12500'],
+    ['Reduction from Armour: 35%','방어도에 의한 피해 감소: 35%'],
+    ['Reduction from Armour: 0.65','방어도에 의한 피해 감소: 0.65'],
+    ['40% percent of Armour applies','방어도의 40% 적용'],
+    ['Enemy Hit Damage After Resistance: 1200 ^8(total incoming damage)','저항 적용 후 적 명중 피해: 1200 (받는 총 피해)'],
+    ['Base Cold Damage Taken: 0.25','기본 받는 냉기 피해: 0.25'],
+    ['= 0.75 ^8(Penetration cannot bring resistances below 0)','= 0.75 (관통으로 저항을 0 미만으로 낮출 수 없음)'],
+    ['* 1.25 ^8(recovery rate modifier)','* 1.25 (회복 속도 배율)'],
+    ['- 123.4 ^8(degen)','- 123.4 (지속 손실)'],
+    ['/ 8.00 ^8(over 8 seconds)','/ 8.00 (8초 동안)'],
+    ['Energy Shield Regeneration:','에너지 보호막 재생:'],
+    ['Energy Shield: 5000','에너지 보호막: 5000'],
+    ['Final Chaos Damage taken:','최종 받는 카오스 피해:'],
+    ['Gain no inherent bonus from Strength','힘의 기본 보너스 획득 불가'],
+    ['1% increased Energy Shield per 2 Strength','힘 2당 에너지 보호막 1% 증가'],
+    ['Unknown Defence: 0.12345','Unknown Defence: 0.12345']
+  ];
+  for(const [source,expected] of cases)assert.equal(localizeBreakdownText(source),expected,source);
+  for(const key of ["AvoidAllDamageFromHitsChance","AvoidProjectilesChance","BlindAvoidChance","BlockChanceMax","BlockChanceOverCap","BlockDuration","BlockEffect","ComprehensiveNetEnergyShieldRegen","ComprehensiveNetLifeRegen","ComprehensiveNetManaRegen","ComprehensiveNetWardRegen","ComprehensiveTotalNetRegen","CurseAvoidChance","DamageTakenOnBlock","EffectiveAverageBlockChance","EffectiveSpellSuppressionChance","EnergyShieldOnBlock","EnergyShieldOnSpellBlock","EnergyShieldOnSuppress","EnergyShieldRechargeDelay","EnergyShieldRecoveryCap","EnergyShieldRecoveryRateMod","ImpaleAvoidChance","InterruptStunAvoidChance","LifeOnBlock","LifeOnSuppress","LifeRecharge","LifeRecoveryRateMod","ManaOnBlock","ManaRecoveryRateMod","NetWardRegen","ProjectileBlockChance","SelfStunChance","ShieldBlockChance","SilenceAvoidChance","SpellBlockChanceMax","SpellBlockChanceOverCap","SpellProjectileBlockChance","SpellSuppressionChance","SpellSuppressionChanceOverCap","SpellSuppressionEffect","StunAvoidChance","StunDuration","StunThreshold","TotalNetRegen","WardOnBlock","EHPSurvivalTime"])assert.match(localizePobMetric(key,'ko',{}),/[가-힣]/,key);
+});

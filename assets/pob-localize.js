@@ -41,6 +41,53 @@ const fields={
   'Maximum Life':'최대 생명력','Maximum Mana':'최대 마나'
 };
 const metricKeys={
+  AvoidAllDamageFromHitsChance:"명중 피해 전체 회피 확률",
+  AvoidProjectilesChance:"투사체 회피 확률",
+  BlindAvoidChance:"실명 회피 확률",
+  BlockChanceMax:"최대 막기 확률",
+  BlockChanceOverCap:"상한 초과 막기 확률",
+  BlockDuration:"막기 경직 지속시간",
+  BlockEffect:"막기 효과",
+  ComprehensiveNetEnergyShieldRegen:"종합 순 에너지 보호막 재생",
+  ComprehensiveNetLifeRegen:"종합 순 생명력 재생",
+  ComprehensiveNetManaRegen:"종합 순 마나 재생",
+  ComprehensiveNetWardRegen:"종합 순 룬 수호 재생",
+  ComprehensiveTotalNetRegen:"종합 순 재생 합계",
+  CurseAvoidChance:"저주 회피 확률",
+  DamageTakenOnBlock:"막기 시 받는 피해",
+  EffectiveAverageBlockChance:"유효 평균 막기 확률",
+  EffectiveSpellSuppressionChance:"유효 주문 억제 확률",
+  EnergyShieldOnBlock:"막기 시 에너지 보호막 획득",
+  EnergyShieldOnSpellBlock:"주문 막기 시 에너지 보호막 획득",
+  EnergyShieldOnSuppress:"주문 억제 시 에너지 보호막 획득",
+  EnergyShieldRechargeDelay:"에너지 보호막 재충전 지연",
+  EnergyShieldRecoveryCap:"에너지 보호막 회복 상한",
+  EnergyShieldRecoveryRateMod:"에너지 보호막 회복 속도 배율",
+  ImpaleAvoidChance:"꿰뚫기 회피 확률",
+  InterruptStunAvoidChance:"방해 기절 회피 확률",
+  LifeOnBlock:"막기 시 생명력 획득",
+  LifeOnSuppress:"주문 억제 시 생명력 획득",
+  LifeRecharge:"생명력 재충전",
+  LifeRecoveryRateMod:"생명력 회복 속도 배율",
+  ManaOnBlock:"막기 시 마나 획득",
+  ManaRecoveryRateMod:"마나 회복 속도 배율",
+  NetWardRegen:"순 룬 수호 재생",
+  ProjectileBlockChance:"투사체 막기 확률",
+  SelfStunChance:"자신의 기절 확률",
+  ShieldBlockChance:"방패 막기 확률",
+  SilenceAvoidChance:"침묵 회피 확률",
+  SpellBlockChanceMax:"최대 주문 막기 확률",
+  SpellBlockChanceOverCap:"상한 초과 주문 막기 확률",
+  SpellProjectileBlockChance:"주문 투사체 막기 확률",
+  SpellSuppressionChance:"주문 억제 확률",
+  SpellSuppressionChanceOverCap:"상한 초과 주문 억제 확률",
+  SpellSuppressionEffect:"주문 억제 효과",
+  StunAvoidChance:"기절 회피 확률",
+  StunDuration:"기절 지속시간",
+  StunThreshold:"기절 한계치",
+  TotalNetRegen:"순 재생 합계",
+  WardOnBlock:"막기 시 룬 수호 획득",
+  EHPSurvivalTime:"유효 생명력 계산상 생존 시간",
   MaxEnergy:'최대 에너지',EnergyPerSecond:'초당 에너지 획득량',SkillTriggerRate:'초당 스킬 발동 횟수',TriggerRateCap:'최대 발동 빈도',
   CombinedDPS:"명중·지속 피해 합계 DPS",
   AverageDamage:"평균 피해",
@@ -310,6 +357,48 @@ export function localizeCalculatedMetric(key,language='ko',dict={}){
 
 // Exact labels from PoB CalcBreakdown / CalcBreakdownControl, not new formulas.
 const breakdownLabels={
+  "Over-Time Leech:":"시간에 따른 흡수:",
+  "Instant Leech Rate:":"즉시 흡수 속도:",
+  "Recharge rate:":"재충전 속도:",
+  "Effective Recharge rate:":"유효 재충전 속도:",
+  "degen":"지속 손실",
+  "recovery":"회복",
+  "overflow recovery":"초과 회복",
+  "Excess recovery applied to Energy Shield":"초과 회복을 에너지 보호막에 적용",
+  "regeneration rate modifier":"재생 속도 배율",
+  "recovery rate modifier":"회복 속도 배율",
+  "Total damage taken from the enemy after taken as":"받는 피해 유형 변환 후 적에게 받는 총 피해",
+  "Total damage taken after mitigation":"피해 경감 후 받는 총 피해",
+  "total incoming damage":"받는 총 피해",
+  "Negative resistance unaffected by penetration":"음수 저항은 관통의 영향을 받지 않음",
+  "Penetration cannot bring resistances below 0":"관통으로 저항을 0 미만으로 낮출 수 없음",
+  "increased duration":"지속시간 증가",
+  "increased/reduced recovery":"회복 속도 증가/감소",
+  "increased/reduced block recovery":"막기 회복 속도 증가/감소",
+  "rounded up to nearest server tick":"서버 틱 단위 올림",
+  "block effect":"막기 효과",
+  "chance for evasion to fail":"회피 실패 확률",
+  "total damage taken during ehp calcs":"EHP 계산 중 받은 총 피해",
+  "total elemental damage taken during ehp calcs":"EHP 계산 중 받은 총 원소 피해",
+  "percent of damage recouped":"받은 피해 중 회생 비율",
+  "total damage recoup amount":"받은 피해 회생 총량",
+  "total damage mitigated pseudo recoup amount":"피해 경감 기반 유사 회생 총량",
+  "Maximum hit damage breakdown":"최대 피격 피해 계산 내역",
+  "Maximum hit is calculated in reverse -":"최대 피격 피해는 역산하여 계산 -",
+  "modifiers to damage taken":"받는 피해 보정값",
+  "total life regen":"총 생명력 재생",
+  "total mana regen":"총 마나 재생",
+  "total runic ward regen":"총 룬 수호 재생",
+  "total energy shield regen":"총 에너지 보호막 재생",
+  "average life recoup":"평균 생명력 회생",
+  "average mana recoup":"평균 마나 회생",
+  "average energy shield recoup":"평균 에너지 보호막 회생",
+  "Base Damage":"기본 피해",
+  "Damage taken multi":"받는 피해 배율",
+  "ES takes double damage from chaos":"에너지 보호막은 카오스 피해를 두 배로 받음",
+  "Gain no inherent bonus from Strength":"힘의 기본 보너스 획득 불가",
+  "Gain no inherent bonus from Dexterity":"민첩의 기본 보너스 획득 불가",
+  "Gain no inherent bonus from Intelligence":"지능의 기본 보너스 획득 불가",
   'Base':'기본값','Inc/red':'증가/감소','More/less':'증폭/감폭','Total':'합계',
   'Source':'출처','Source Name':'출처 명칭','Name':'명칭','Value':'값','Stat':'능력치',
   'Skill':'스킬','Skill types':'스킬 유형','Notes':'비고','Count':'개수',
@@ -400,6 +489,33 @@ const triggerAnnotation=(label,dict)=>{
   }
   return label;
 };
+// Exact CalcDefence.lua formats; never infer units or alter source operands.
+const defenceTypes={Physical:'물리',Fire:'화염',Cold:'냉기',Lightning:'번개',Chaos:'카오스',Elemental:'원소'};
+const defenceResources={Life:'생명력',Mana:'마나','Energy Shield':'에너지 보호막','Runic Ward':'룬 수호',Ward:'룬 수호'};
+function defenceAnnotation(label){
+  let m;
+  if((m=/^Damage taken as (Physical|Fire|Cold|Lightning|Chaos)$/.exec(label)))return defenceTypes[m[1]]+' 피해로 받음';
+  if((m=/^(Physical|Fire|Cold|Lightning|Chaos) Damage(?: (taken))?$/.exec(label)))return (m[2]?'받는 ':'')+defenceTypes[m[1]]+' 피해';
+  if((m=/^total (Physical|Fire|Cold|Lightning|Chaos) damage taken during ehp calcs$/.exec(label)))return 'EHP 계산 중 받은 총 '+defenceTypes[m[1]]+' 피해';
+  if((m=/^over (\d+) seconds$/.exec(label)))return m[1]+'초 동안';
+  if((m=/^(\d+) remaining$/.exec(label)))return m[1]+' 남음';
+  return label;
+}
+function defenceLine(line){
+  let m;
+  if((m=/^(Armour contributing to reduction|Reduction from Armour|Combined Defence used for reduction|Reduction from combined Defence|Enemy Hit Damage After Resistance|Resistance|Mana through MoM|Life change prevented by Eternal Life): ([-+]?\d+(?:\.\d+)?%?)(.*)$/.exec(line))){
+    const labels={'Armour contributing to reduction':'피해 감소에 적용되는 방어도','Reduction from Armour':'방어도에 의한 피해 감소','Combined Defence used for reduction':'피해 감소에 사용되는 방어 능력치 합계','Reduction from combined Defence':'합산 방어 능력치에 의한 피해 감소','Enemy Hit Damage After Resistance':'저항 적용 후 적 명중 피해','Resistance':'저항','Mana through MoM':'정신의 문제(MoM)를 통한 마나','Life change prevented by Eternal Life':'Eternal Life로 방지된 생명력 변화'};
+    return labels[m[1]]+': '+m[2]+m[3];
+  }
+  if((m=/^(\d+)% percent of Armour applies$/.exec(line)))return '방어도의 '+m[1]+'% 적용';
+  if((m=/^Base (Physical|Fire|Cold|Lightning|Chaos) Damage Taken: (.+)$/.exec(line)))return '기본 받는 '+defenceTypes[m[1]]+' 피해: '+m[2];
+  if((m=/^(Physical|Fire|Cold|Lightning|Chaos) Damage Taken$/.exec(line)))return '받는 '+defenceTypes[m[1]]+' 피해';
+  if((m=/^Final (Physical|Fire|Cold|Lightning|Chaos) Damage taken:$/.exec(line)))return '최종 받는 '+defenceTypes[m[1]]+' 피해:';
+  if((m=/^(Life|Mana|Energy Shield|Runic Ward|Ward)(: .+| Regeneration:)$/.exec(line)))return defenceResources[m[1]]+(m[2]===' Regeneration:'?' 재생:':m[2]);
+  if((m=/^Unaffected by (Life|Mana|Energy Shield|Runic Ward|Ward) Regen$/.exec(line)))return defenceResources[m[1]]+' 재생의 영향을 받지 않음';
+  if((m=/^(\d+)% increased (Energy Shield|Armour|Evasion Rating) per (\d+) (Strength|Dexterity|Intelligence)$/.exec(line)))return fields[m[4]]+' '+m[3]+'당 '+fields[m[2]]+' '+m[1]+'% 증가';
+  return line;
+}
 export function localizeBreakdownText(value,dict={}){
   const clean=String(value??'').replace(/\^x[0-9a-f]{6}|\^[0-9]/gi,'');
   if(Object.hasOwn(breakdownLabels,clean))return breakdownLabels[clean];
@@ -412,13 +528,13 @@ export function localizeBreakdownText(value,dict={}){
     if(translated!==wrapped[1])return '('+translated+')';
   }
   let out=clean.replace(/\(([^()]*)\)/g,(whole,label)=>{
-    const translated=triggerAnnotation(label,dict);
+    const translated=defenceAnnotation(triggerAnnotation(label,dict));
     return translated===label?whole:'('+translated+')';
   });
   out=out.replace(/^(\d+(?:\.\d+)?) (Shocks|Ignites|Freezes) per second, (\d+(?:\.\d+)?) base Energy each(?= \(|$)/,(_,rate,event,energy)=>'초당 '+triggerEvent(event)+' '+rate+'회, 각각 기본 에너지 '+energy);
   out=out.replace(/\(Monster Power x (\d+)\)/g,'(몬스터 위력 x $1)');
   out=out.replace(/ per second$/,' 초당').replace(/^Enemy resistance:/,'적 저항:').replace(/^Enemy physical damage reduction:/,'적 물리 피해 감소:');
-  return out;
+  return defenceLine(out);
 }
 export function breakdownArray(value){
   // Lua maps use 1-based keys; JSON arrays use 0-based indexes.
