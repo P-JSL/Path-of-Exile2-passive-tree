@@ -4,10 +4,14 @@
   "sourceFile": "data.json",
   "sourceBlobSha": "6f16e7be770d4de3afacd0962a3177099e817019",
   "atlasSource": "repoe-fork/poe2/data/passive_skill_trees/Atlas.json",
-  "atlasBlobSha": "c8ad15af6b158e3252c38609cbb4584b85d714ad",
+  "atlasBlobSha": "1e6bf9caaa275b930b1de7e082c8f2659583a089",
   "genesisSource": "repoe-fork/poe2/data/passive_skill_trees/BrequelTree.json",
-  "genesisBlobSha": "31e687a8c4386c207c82f0717c0a6c126ba7420e",
-  "notes": "Official GGG 1.0 preview export normalized to the local graph schema. Exact source coordinates, skill hashes, stats, class overrides and prerequisites retained. Atlas and Genesis remain their separately sourced snapshots.",
+  "genesisBlobSha": "193bd962b8b6190bff9d30de23b47743462fe23e",
+  "notes": "Official GGG 1.0 preview character tree (latest official export as of 2026-12-15). Atlas and Genesis are pinned RePoE 1.0.0.4 game-data exports. Genesis does not supply human-readable effect text.",
   "releaseStatus": "preview",
-  "sourceCommit": "73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18"
+  "sourceCommit": "73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18",
+  "extraTreeSourceCommit": "70f3cab9de23ffec9f1f514741074f02380405ab",
+  "extraTreeVersion": "1.0.0.4",
+  "atlasNodeCount": 281,
+  "genesisNodeCount": 248
 }

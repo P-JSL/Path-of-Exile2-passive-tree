@@ -1088,7 +1088,22 @@
     "Staff Damage": "지팡이 피해",
     "Flail Damage": "도리깨 피해",
     "Critical Hit Chance": "치명타 확률",
-    "Area Mastery": "범위 숙련"
+    "Area Mastery": "범위 숙련",
+    "Master at Arms": "마스터 앳 암즈",
+    "Knight": "나이트",
+    "Infiltrator": "인필트레이터",
+    "Duelist": "듀얼리스트",
+    "Shadow": "쉐도우",
+    "Maraketh Artefacts": "마라케스의 유물",
+    "Karui Artefacts": "카루이 유물",
+    "Vaal Artefacts": "바알 유물",
+    "Perfect Crime": "완전 범죄",
+    "Target: Cadigan's Forge": "표적: 캐디건의 대장간"
   },
-  "manualAdditions": 123
+  "manualAdditions": 133,
+  "additionalNameSources": [
+    "https://www.poe2way.com/db/ascendancies/ko",
+    "https://poe2gg.com/classes/duelist/master-at-arms/",
+    "https://www.inven.co.kr/board/poe/6317/40334?category=%EC%A0%95%EB%B3%B4&iskin=party"
+  ]
 }

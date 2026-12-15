@@ -22,9 +22,14 @@ for(const n of nodes){
 }
 for(const c of tree.classes)assert.ok(tree.classStarts.has(c),'Missing class root: '+c);
 for(const a of tree.ascendancies)assert.ok(tree.ascStarts.has(a.name),'Missing ascendancy root: '+a.name);
-for(const [name,file,min] of [['Atlas','atlas.json',500],['Genesis','genesis.json',200]]){
+for(const [name,file,min] of [['Atlas','atlas.json',281],['Genesis','genesis.json',248]]){
   const x=read('data/'+file);
-  assert.ok(Object.keys(x.passives).length>=min,name+' incomplete');
+  assert.equal(Object.keys(x.passives).length,min,name+' unexpected 1.0 node count');
+  assert.equal(manifest[name.toLowerCase()+'NodeCount'],min);
+  const ids=new Set(Object.values(x.passives).map(n=>n.hash));
+  const positioned=new Set(Object.values(x.groups).flatMap(g=>g.passives||[]).map(n=>n.hash));
+  assert.ok([...ids].every(id=>positioned.has(id)),name+' missing node position');
+  assert.ok(x.roots.every(id=>ids.has(id)),name+' missing root');
   assert.ok(Object.keys(x.groups).length>100&&x.roots.length>0,name+' incomplete geometry');
 }
 for(const file of ['index.html','assets/app.js','assets/tree-model.js','assets/renderer.js','assets/styles.css','assets/extra-model.js','assets/i18n.js','data/ko.json'])assert.ok(existsSync(file),'Required file missing: '+file);

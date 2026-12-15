@@ -118,7 +118,7 @@ function localizedStats(n, mode = state.mode) {
     ? localeCatalog.nodes?.[kind]?.[n.overrideSkillId ?? n.id]?.stats : null;
   if (direct?.length) return direct.map((line, index) => {
     const chosen = mode === 'passive' ? selectedAttributeStat(raw[index], attributeSelection(n.id), state.language) : null;
-    return chosen || line;
+    return chosen || line || localStat(raw[index]);
   });
   return raw.map(line => (mode === 'passive' ? selectedAttributeStat(line, attributeSelection(n.id), state.language) : null) || localStat(line));
 }

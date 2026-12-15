@@ -18,7 +18,7 @@ export function auditTranslationRows(rows, translateName, translateStat) {
     const sourceName = simplifyGameText(row.name);
     const targetName = simplifyGameText(translateName(row));
     if (sourceName) {
-      if (targetName && targetName !== sourceName) translatedNames++;
+      if (/[가-힣]/.test(targetName) && targetName !== sourceName) translatedNames++;
       else addExample(absentNames,sourceName,row.id);
     }
     for (let index = 0; index < row.stats.length; index++) {
@@ -26,7 +26,7 @@ export function auditTranslationRows(rows, translateName, translateStat) {
       if (!source) continue;
       statLines++;
       const target = simplifyGameText(translateStat(row,index));
-      if (target && target !== source) translatedStats++;
+      if (/[가-힣]/.test(target) && target !== source) translatedStats++;
       else addExample(absentStats,source,row.id);
     }
   }

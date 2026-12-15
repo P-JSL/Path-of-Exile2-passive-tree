@@ -31,13 +31,15 @@ function sourceRows(nodes,extra=false) {
 }
 const modes={
   passive:sourceRows(original.nodes),
+  overrides:sourceRows(original.skillOverrides || {}),
+  classes:original.classes.flatMap(c=>[c,...c.ascendancies]).map((n,id)=>({id,name:n.name,stats:[]})),
   atlas:sourceRows(atlas.passives,true),
   genesis:sourceRows(genesis.passives,true)
 };
 const report={
   schemaVersion:1,
   treeVersion:'1_0',
-  measurement:'display-text differs from game English source; semantic accuracy is not verified',
+  measurement:'Korean Hangul is present in changed display text; semantic accuracy and completeness are not verified',
   sources:{names:[base.source,extended.source],stats:generated.source},
   modes:{}
 };
@@ -49,8 +51,8 @@ for(const [mode,rows] of Object.entries(modes)) {
       const translated=direct[row.id]?.stats?.[index];
       return translated || passiveStat(simplifyGameText(row.stats[index]),'ko',catalog);
     });
-  const raw = mode === 'passive' ? original.nodes : mode === 'atlas' ? atlas.passives : genesis.passives;
-  const provenance=describeEffectSources(raw,mode !== 'passive');
+  const raw = mode === 'passive' ? original.nodes : mode === 'atlas' ? atlas.passives : mode === 'genesis' ? genesis.passives : mode === 'overrides' ? original.skillOverrides : {};
+  const provenance=describeEffectSources(raw,mode === 'atlas' || mode === 'genesis');
   report.modes[mode]={
     ...coverage,
     ...provenance,

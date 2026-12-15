@@ -220,8 +220,12 @@ export function passiveStat(line, language = DEFAULT_LANGUAGE, catalog = {}) {
   if (language === 'en' || !line) return line || '';
   if (catalog.stats?.[line]) return catalog.stats[line];
   // In-game square-bracket links are display markup, not part of translation keys.
-  const plain = line.replace(/\[[^|]*\|([^\]]+)\]/g, '$1');
+  const plain = line.replace(/\[[^|\]]*\|([^\]]+)\]/g, '$1').replace(/\[([^\]]+)\]/g, '$1');
   if (plain !== line && catalog.stats?.[plain]) return catalog.stats[plain];
+  if (plain !== line) {
+    const translated = passiveStat(plain, language, catalog);
+    if (translated !== plain) return translated;
+  }
   let match = /^\+(\d+) to any Attribute$/.exec(line);
   if (match) return '임의의 능력치 +' + match[1];
   match = /^\+(\d+) to (Strength|Dexterity|Intelligence)$/.exec(line);

@@ -12,9 +12,11 @@ const locale = JSON.parse(readFileSync('data/ko.json', 'utf8'));
 const curatedStats = JSON.parse(readFileSync('data/ko-stat-overrides.json', 'utf8')).stats;
 const simplify = text => String(text).replace(/\[([^|\]]+)\|([^\]]+)\]/g, '$2');
 const numberRe = /-?\d+(?:\.\d+)?/g;
-const signature = text => simplify(text).replace(numberRe, '{NUM}');
+const normalizeEnglish = value => simplify(value).replace(/\[([^\]]+)\]/g, '$1').replace(/\s+/g, ' ').trim();
+const signature = text => normalizeEnglish(text).replace(numberRe, '{NUM}');
 const srcLines = new Set([
   ...Object.values(all.nodes).flatMap(n => n.stats || []),
+  ...Object.values(all.skillOverrides || {}).flatMap(n => n.stats || []),
   ...Object.values(atlas.passives).flatMap(n => n.stat_text || []),
   ...Object.values(genesis.passives).flatMap(n => n.stat_text || [])
 ].map(simplify).filter(Boolean));
@@ -48,8 +50,21 @@ async function fetchTree(uri) {
 }
 for (const [type, slug] of [['passive','passive-skill-tree'],['atlas','atlas-skill-tree'],['genesis','the-genesis-tree']]) {
   try {
-    const endpoint = 'https://poe2db.tw/data/' + slug + '/4.5/data_';
-    const [en, ko] = await Promise.all([fetchTree(endpoint + 'us.json'), fetchTree(endpoint + 'kr.json')]);
+    // Try current version routes first; the legacy route is only a phrase-match fallback.
+    // Route availability varies; every effect must still match the bundled English text.
+    let pair;
+    for (const version of ['1.0','1.0.0','5.0','4.5']) {
+      const endpoint = 'https://poe2db.tw/data/' + slug + '/' + version + '/data_';
+      try {
+        const [en, ko] = await Promise.all([fetchTree(endpoint + 'us.json'), fetchTree(endpoint + 'kr.json')]);
+        if (!Object.keys(en.nodes || {}).length || !Object.keys(ko.nodes || {}).length) continue;
+        pair = {en,ko};
+        console.log('PoE2DB '+type+' bilingual route: '+version);
+        break;
+      } catch (error) { console.warn('PoE2DB '+type+' '+version+': '+String(error)); }
+    }
+    if (!pair) throw Error('No bilingual tree route available');
+    const {en,ko} = pair;
     poe2db[type] = {en, ko};
     const source = type === 'passive' ? Object.values(all.nodes) : type === 'atlas' ? Object.values(atlas.passives) : Object.values(genesis.passives);
     const byId = obj => new Map(Object.values(obj.nodes || {}).map(n => [Number(n.skill ?? n.hash), n]));
@@ -60,11 +75,10 @@ for (const [type, slug] of [['passive','passive-skill-tree'],['atlas','atlas-ski
     console.log('PoE2DB ' + type + ' sample: ' + JSON.stringify(matchedName.slice(0,2).map(n=>({src:n.name, en:enMap.get(Number(n.skill ?? n.hash)).stats?.slice(0,1), ko:koMap.get(Number(n.skill ?? n.hash)).stats?.slice(0,1)}))).slice(0,500));
   } catch (error) { console.warn('PoE2DB ' + type + ' not available: ' + String(error)); }
 }
-const normalizeEnglish = value => simplify(value).replace(/\[([^\]]+)\]/g, '$1').replace(/\s+/g, ' ').trim();
 // A bilingual phrase match is safe even if the tree's node IDs moved between patches.
 const bilingualNames = new Map(), bilingualStats = new Map();
 function putUnique(map, english, korean) {
-  if (!english || !korean || english === korean) return;
+  if (typeof english !== 'string' || typeof korean !== 'string' || !english || !/[가-힣]/.test(korean) || english === korean) return;
   const key = normalizeEnglish(english);
   if (!map.has(key)) map.set(key, korean);
   else if (map.get(key) !== korean) map.set(key, null);
@@ -81,6 +95,8 @@ for (const pair of Object.values(poe2db)) {
   }
 }
 console.log('PoE2DB bilingual phrases: names=' + bilingualNames.size + ', stats=' + bilingualStats.size);
+const normalizedUpstream = new Map();
+for (const [en,ko] of Object.entries(upstream)) putUnique(normalizedUpstream,en,ko);
 const placeholderRe = /\{(\d+)(?::[^}]*)?\}/g;
 const indexedTemplates = new Map();
 for (const [english, korean] of Object.entries(upstream)) {
@@ -91,7 +107,7 @@ for (const [english, korean] of Object.entries(upstream)) {
   if (!/\{\d+(?::[^}]*)?\}/.test(korean)) continue;
   const placeholders = [...english.matchAll(placeholderRe)].map(match => Number(match[1]));
   if (!placeholders.length) continue;
-  const sig = simplify(english).replace(placeholderRe, '{NUM}');
+  const sig = normalizeEnglish(english).replace(placeholderRe, '{NUM}');
   const previous = indexedTemplates.get(sig);
   if (previous === undefined) indexedTemplates.set(sig, {english, korean, placeholders});
   else if (previous?.korean !== korean || previous?.english !== english) indexedTemplates.set(sig, null);
@@ -129,7 +145,9 @@ function translateLine(text) {
   if (locale.stats?.[text]) return locale.stats[text];
   const bilingual = bilingualStats.get(normalizeEnglish(text));
   if (bilingual) return bilingual;
-  if (typeof upstream[text] === 'string') return upstream[text];
+  if (typeof upstream[text] === 'string' && /[가-힣]/.test(upstream[text])) return upstream[text];
+  const normalized = normalizedUpstream.get(normalizeEnglish(text));
+  if (normalized) return normalized;
   if (typeof translate[text] === 'string') return translate[text];
   const indexed = interpolateIndexedTemplate(text);
   if (indexed) return indexed;
@@ -143,14 +161,14 @@ function translateLine(text) {
 const stats = {};
 for (const line of srcLines) {
   const translated = translateLine(line);
-  if (translated && translated !== line) stats[line] = translated;
+  if (translated && translated !== line && /[가-힣]/.test(translated)) stats[line] = translated;
 }
 const newNames = {};
-for (const node of [...Object.values(all.nodes), ...Object.values(atlas.passives), ...Object.values(genesis.passives)]) {
+for (const node of [...Object.values(all.nodes), ...Object.values(all.skillOverrides || {}), ...all.classes.flatMap(c=>[c,...c.ascendancies]), ...Object.values(atlas.passives), ...Object.values(genesis.passives)]) {
   const name = node.name;
   if (!name || locale.names?.[name] || staticPassives.names?.[name]) continue;
-  if (bilingualNames.get(name)) newNames[name] = bilingualNames.get(name);
-  else if (typeof upstream[name] === 'string' && upstream[name] !== name) newNames[name] = upstream[name];
+  if (bilingualNames.get(normalizeEnglish(name))) newNames[name] = bilingualNames.get(normalizeEnglish(name));
+  else if (typeof upstream[name] === 'string' && /[가-힣]/.test(upstream[name]) && upstream[name] !== name) newNames[name] = upstream[name];
 }
 const directNodes = {passive:{}, atlas:{}, genesis:{}};
 
@@ -168,7 +186,7 @@ for (const [type, rawNodes] of [
     const id = Number(raw.skill ?? raw.hash);
     const en = enNodes.get(id), ko = koNodes.get(id);
     if (!en || !ko || en.name !== raw.name) continue;
-    const name = typeof ko.name === 'string' ? simplify(ko.name) : '';
+    const name = typeof ko.name === 'string' && /[가-힣]/.test(ko.name) ? simplify(ko.name) : '';
     const sourceLines = type === 'passive' ? raw.stats || [] : raw.stat_text || [];
     const enLines = en.stats || [];
     const koLines = ko.stats || [];
@@ -176,9 +194,9 @@ for (const [type, rawNodes] of [
       (sourceLines.length === enLines.length &&
        sourceLines.every((text, i) => normalizeEnglish(text) === normalizeEnglish(enLines[i])));
     const translatedLines = sameVersion && koLines.length === enLines.length
-      ? koLines.map(simplify) : [];
+      ? koLines.map(line => /[가-힣]/.test(simplify(line)) ? simplify(line) : null) : [];
     if (name) named++;
-    if (translatedLines.length) { statsMatched++; directLines += translatedLines.length; }
+    if (translatedLines.some(Boolean)) { statsMatched++; directLines += translatedLines.filter(Boolean).length; }
     if (name || translatedLines.length) {
       const entry = {name, stats:translatedLines};
       // Retain clickable in-game keyword IDs without changing display text.
