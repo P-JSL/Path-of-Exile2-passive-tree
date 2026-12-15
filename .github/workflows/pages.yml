@@ -36,6 +36,7 @@ jobs:
         run: |
           node --check assets/app.js
           node --check assets/pob-workspace.js
+          node --check assets/pob-live.js
           node --check scripts/smoke-pob-engine.mjs
           bash -n scripts/build-pob-engine.sh
           node --check assets/i18n.js

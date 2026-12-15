@@ -13,7 +13,7 @@ const fixtureXml=`<?xml version="1.0" encoding="UTF-8"?>
 <PathOfBuilding2>
   <Build targetVersion="0_1" level="40" className="Ranger" characterLevelAutoMode="false" mainSocketGroup="1" viewMode="TREE"/>
   <Tree activeSpec="1">
-    <Spec treeVersion="0_5"/>
+    <Spec treeVersion="1_0" classInternalId="2" ascendancyInternalId="" nodes="50459,56651"/>
   </Tree>
   <Skills activeSkillSet="1">
     <SkillSet id="1">
@@ -53,7 +53,8 @@ try{
         assert(box&&box.width>100&&box.height>100);
         const x=box.x+box.width*.5,y=box.y+box.height*.45;
         await treePage.mouse.move(x,y);
-        await treePage.mouse.wheel(0,-800);
+        if(!opts.isMobile)await treePage.mouse.wheel(0,-800);
+        else await treePage.locator('#zoom-in').click();
         await treePage.mouse.down();
         await treePage.mouse.move(x-65,y+45,{steps:16});
         await treePage.mouse.up();

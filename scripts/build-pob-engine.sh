@@ -2,6 +2,7 @@
 set -euo pipefail
 # Pin the browser bridge and its PoB git submodule as a single compatible pair.
 PIN=ee33ce63920f23e634cc30e37d8ad339244dbf34
+POB_PIN=3d6df1a6600976d50131baa5698e606f31e51db5
 ROOT="$(pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -11,11 +12,22 @@ git -C "$TMP" fetch --depth=1 origin "$PIN"
 git -C "$TMP" checkout --detach FETCH_HEAD
 test "$(git -C "$TMP" rev-parse HEAD)" = "$PIN"
 git -C "$TMP" submodule update --init --depth 1 vendor/PathOfBuilding-PoE2
+git -C "$TMP/vendor/PathOfBuilding-PoE2" fetch --depth=1 origin "$POB_PIN"
+git -C "$TMP/vendor/PathOfBuilding-PoE2" checkout --detach FETCH_HEAD
+test "$(git -C "$TMP/vendor/PathOfBuilding-PoE2" rev-parse HEAD)" = "$POB_PIN"
 cd "$TMP"
 node packages/lua-wasm/scripts/download-lua.mjs
 node packages/lua-wasm/scripts/build.mjs
+node --input-type=module - <<'JS'
+import {readFileSync,writeFileSync} from 'node:fs';
+const path='packages/pob-data/bundle-lua.mjs';
+const text=readFileSync(path,'utf8');
+const old='["0_1", "0_2", "0_3", "0_4", "0_5"]';
+if(!text.includes(old))throw Error('Unexpected upstream tree bundle');
+writeFileSync(path,text.replace(old,'["0_1", "0_2", "0_3", "0_4", "0_5", "1_0"]'));
+JS
 node packages/pob-data/bundle-lua.mjs
-OUT="$ROOT/pob-engine/$PIN"
+OUT="$ROOT/pob-engine/$PIN-$POB_PIN"
 mkdir -p "$OUT/wasm" "$OUT/data"
 cp packages/lua-wasm/dist/lua.{mjs,wasm} "$OUT/wasm/"
 cp packages/web/public/data/pob-lua.json "$OUT/data/"
@@ -37,6 +49,7 @@ replaceOnce('print("OnFrame after config change (non-fatal): " .. tostring(err))
 replaceOnce('print("OnFrame after skill switch (non-fatal): " .. tostring(err))','return dkjson.encode({ error = tostring(err) })');
 replaceOnce('print("OnFrame after alloc (non-fatal): " .. tostring(err))','return dkjson.encode({ error = tostring(err) })');
 replaceOnce('print("OnFrame after dealloc (non-fatal): " .. tostring(err))','return dkjson.encode({ error = tostring(err) })');
+replaceOnce('"Life", "LifeRegen", "LifeLeechRate",','"Str", "Dex", "Int", "Spirit", "SpiritUnreserved", "Life", "LifeRegen", "LifeLeechRate",');
 writeFileSync(path,s);
 JS
 npm exec --yes --package=esbuild@0.25.12 -- esbuild packages/web/src/worker/calc-worker.ts --bundle --format=esm --target=es2020 --external:./wasm/lua.mjs --outfile="$OUT/worker.js"

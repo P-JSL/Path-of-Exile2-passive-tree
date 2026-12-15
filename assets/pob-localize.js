@@ -11,7 +11,7 @@ const fields={
   'Evasion':'회피','Block Chance':'막기 확률','Physical Damage':'물리 피해',
   'Elemental Damage':'원소 피해','Critical Hit Chance':'치명타 확률',
   'Critical Strike Chance':'치명타 확률','Attacks per Second':'초당 공격 횟수',
-  'Weapon Range':'무기 사거리','Spirit':'혼백','Unique ID':'고유 ID',
+  'Weapon Range':'무기 사거리','Spirit':'정신력','Unique ID':'고유 ID',
   'Implicits':'고정 속성 수','Sockets':'홈','Corrupted':'타락',
   'Mirrored':'복제본','Unidentified':'미감정','Unmodifiable':'수정 불가',
   'Requirements':'요구 사항','Requires Level':'요구 레벨',
@@ -41,6 +41,61 @@ const fields={
   'Maximum Life':'최대 생명력','Maximum Mana':'최대 마나'
 };
 const metricKeys={
+  CombinedDPS:"명중·지속 피해 합계 DPS",
+  AverageDamage:"평균 피해",
+  TotalMin:"최소 피해",
+  TotalMax:"최대 피해",
+  ManaCost:"마나 소모량",
+  minionDps:"소환수 DPS",
+  activeMinionLimit:"활성 소환수 한도",
+  LifeLeechRate:"생명력 흡수 속도",
+  LifeLeechGainRate:"생명력 흡수 획득 속도",
+  EnergyShieldRegen:"에너지 보호막 재생",
+  EnergyShieldLeechRate:"에너지 보호막 흡수 속도",
+  ManaLeechRate:"마나 흡수 속도",
+  Ward:"수호",
+  SpellBlockChance:"주문 막기 확률",
+  LifeRegenRecovery:"생명력 재생 회복량",
+  NetLifeRegen:"순 생명력 재생",
+  EnergyShieldRegenRecovery:"에너지 보호막 재생 회복량",
+  NetEnergyShieldRegen:"순 에너지 보호막 재생",
+  ManaRegenRecovery:"마나 재생 회복량",
+  NetManaRegen:"순 마나 재생",
+  PhysicalResist:"물리 저항",
+  EvadeChance:"회피 확률",
+  MeleeEvadeChance:"근접 회피 확률",
+  EffectiveBlockChance:"유효 막기 확률",
+  EffectiveSpellBlockChance:"유효 주문 막기 확률",
+  AttackDodgeChance:"공격 긴급회피 확률",
+  SpellDodgeChance:"주문 긴급회피 확률",
+  FireResistTotal:"총 화염 저항",
+  ColdResistTotal:"총 냉기 저항",
+  LightningResistTotal:"총 번개 저항",
+  ChaosResistTotal:"총 카오스 저항",
+  FireResistOverCap:"상한 초과 화염 저항",
+  ColdResistOverCap:"상한 초과 냉기 저항",
+  LightningResistOverCap:"상한 초과 번개 저항",
+  ChaosResistOverCap:"상한 초과 카오스 저항",
+  TotalEHP:"유효 생명력 (EHP)",
+  TotalNumberOfHits:"생존 가능한 명중 횟수",
+  SecondMinimalMaximumHitTaken:"두 번째로 낮은 최대 피격 한계",
+  PhysicalMaximumHitTaken:"최대 물리 피격 한계",
+  FireMaximumHitTaken:"최대 화염 피격 한계",
+  ColdMaximumHitTaken:"최대 냉기 피격 한계",
+  LightningMaximumHitTaken:"최대 번개 피격 한계",
+  ChaosMaximumHitTaken:"최대 카오스 피격 한계",
+  MovementSpeedMod:"이동 속도 배율",
+  EffectiveMovementSpeedMod:"유효 이동 속도 배율",
+  EnergyShieldRecharge:"에너지 보호막 재충전",
+  Str:"힘",
+  Dex:"민첩",
+  Int:"지능",
+  LifeRecoverable:"회복 가능한 생명력",
+  ManaRecoverable:"회복 가능한 마나",
+  ManaUnreservedPercent:"미점유 마나 비율",
+  LifeUnreservedPercent:"미점유 생명력 비율",
+  SpiritUnreservedPercent:"미점유 정신력 비율",
+  CritEffect:"치명타 피해 효과",
   AverageHit:'평균 적중 피해',AverageBurstDamage:'평균 폭발 피해',
   Speed:'사용 속도',PreEffectiveCritChance:'보정 전 치명타 확률',
   CritChance:'치명타 확률',CritMultiplier:'치명타 피해 배율',
@@ -49,8 +104,8 @@ const metricKeys={
   WithIgniteDPS:'점화 포함 DPS',IgniteDPS:'점화 DPS',
   TotalDPS:'전체 DPS',FullDPS:'총 피해 DPS',TotalDotDPS:'지속 피해 DPS',
   Life:'생명력',Mana:'마나',EnergyShield:'에너지 보호막',
-  LifeUnreserved:'예약하지 않은 생명력',ManaUnreserved:'예약하지 않은 마나',
-  Spirit:'혼백',SpiritUnreserved:'예약하지 않은 혼백',
+  LifeUnreserved:'미점유 생명력',ManaUnreserved:'미점유 마나',
+  Spirit:'정신력',SpiritUnreserved:'미점유 정신력',
   Armour:'방어도',Evasion:'회피',BlockChance:'막기 확률',
   FireResist:'화염 저항',ColdResist:'냉기 저항',LightningResist:'번개 저항',
   ChaosResist:'카오스 저항',MovementSpeed:'이동 속도',
@@ -243,4 +298,11 @@ export function localizePobGem(gem,language='ko',dict={}) {
   return (gem.enabled?'':(language==='ko'?'[비활성] ':'[OFF] '))+
     name+(gem.level?' '+(language==='ko'?'레벨 ':'Lv ')+gem.level:'')+
     (gem.quality?' '+(language==='ko'?'퀄리티 ':'Q ')+gem.quality:'');
+}
+
+/** Calculated metric labels: known bridge outputs have explicit Korean labels.
+ * Unknown future metrics remain inspectable via their original title in the UI. */
+export function localizeCalculatedMetric(key,language='ko',dict={}){
+  const label=localizePobMetric(key,language,dict);
+  return language==='ko'&&!/[가-힣]/.test(label)?'기타 능력치 ('+key+')':label;
 }

@@ -118,6 +118,11 @@
             <button type="button" id="toggle-details" class="stage-tool" aria-controls="details-panel" aria-expanded="true" data-i18n="hideDetails">정보 접기</button>
           </div>
         </div>
+        <section id="pob-live-panel" class="pob-live-panel" hidden aria-label="PoB2 comparison">
+          <div class="pob-live-head"><strong data-i18n="liveHeading">패시브 실시간 비교</strong><span id="pob-live-status" role="status"></span><label><input type="checkbox" id="pob-live-expand"> <span data-i18n="liveAll">전체</span></label><button type="button" id="pob-live-toggle">중지</button></div>
+          <div class="pob-live-scroll"><table id="pob-live-table" hidden><thead><tr><th data-i18n="liveMetric">능력치</th><th data-i18n="liveBefore">변경 전</th><th data-i18n="liveAfter">변경 후</th><th data-i18n="liveDelta">증감</th><th>%</th></tr></thead><tbody id="pob-live-rows"></tbody></table></div>
+          <small data-i18n="liveConditions">원본 장비·스킬·전투 조건 고정 · 캐릭터 패시브만 비교</small>
+        </section>
         <section id="pob-build-stage" class="pob-build-stage" aria-label="PoB2 빌드 상세 정보" hidden>
           <div class="pob-profile-banner">
             <div>

@@ -1,8 +1,7 @@
 import {decodePobCode,parsePobXml} from './pob-import.js';
-import {localizePobMetric,localizePobName,formatPobValue} from './pob-localize.js';
+import {localizePobMetric,localizeCalculatedMetric,localizePobName,formatPobValue} from './pob-localize.js';
+import {BRIDGE as PIN,POB,ENGINE_BASE as base} from './pob-live.js';
 
-const PIN='ee33ce63920f23e634cc30e37d8ad339244dbf34';
-const base=new URL('../pob-engine/'+PIN+'/',import.meta.url);
 const $=id=>document.getElementById(id);
 const savedKey='exile-tree-pob2-source-v1';
 const child=(node,name)=>Array.from(node?.children||[]).find(el=>el.tagName===name);
@@ -34,7 +33,7 @@ async function boot(){
   const res=await fetch(new URL('version.json',base));
   if(!res.ok)throw Error('이 배포본에 PoB2 엔진이 없습니다. GitHub Actions 빌드를 확인하세요.');
   const version=await res.json();
-  if(version.bridge!==PIN||!/^[0-9a-f]{40}$/.test(version.pob))throw Error('PoB2 엔진 버전 불일치');
+  if(version.bridge!==PIN||version.pob!==POB)throw Error('PoB2 엔진 버전 불일치');
   $('engine-version').textContent='PoB2 '+version.pob.slice(0,12);
   worker=new Worker(new URL('worker.js',base),{type:'module'});
   worker.onmessage=e=>{
@@ -86,7 +85,7 @@ function fillMetrics(target,values){
   for(const [key,value] of Object.entries(values||{})){
     if(key.startsWith('_')||typeof value!=='number'||!Number.isFinite(value))continue;
     const card=el('div',undefined,'metric');
-    const caption=el('span',metric(key));caption.title=key;
+    const caption=el('span',localizeCalculatedMetric(key,'ko',dictionary));caption.title=key;
     card.append(caption,el('strong',formatPobValue(String(value),'ko')));rows.push(card);
   }
   $(target).replaceChildren(...rows);

@@ -1,6 +1,8 @@
 import { importPobCode, resolvePobTree } from './pob-import.js';
 import { recordPobAppliedScope, clearImportedPobPlans, safeImportedPobScopes } from './pob-reset.js';
 import { renderPobProfile } from './pob-profile.js';
+import {LiveComparison,comparisonRows,makePlanContext,makePlan} from './pob-live.js';
+import {localizeCalculatedMetric} from './pob-localize.js';
 import {localizePobName,localizePobSlot,localizePobMetric,localizePobItemText,localizePobGem,formatPobValue} from './pob-localize.js';
 import { partitionPobWeaponSets } from './weapon-sets.js';
 import { oracleDifference } from './oracle-difference.js';
@@ -22,6 +24,8 @@ const KEY = 'exile-tree-plans-1_0';
 const LEGACY_KEY = 'exile-tree-plans-v1';
 const POB_SOURCE_KEY = 'exile-tree-pob2-source-v1';
 let importedPob = null;
+let liveTarget=null,liveContext=null,liveResult={status:'idle'},liveEnabled=true;
+const live=new LiveComparison(result=>{liveResult=result;renderLive();});
 // Imported plans remain editable in this page, but must never become saved plans.
 let transientPobScopes = {classes:[],ascendancies:[]};
 let initialPobResetDone = false;
@@ -70,7 +74,7 @@ async function loadTranslations() {
     renderer.update({ localizeName: localName });
     showDetail(state.selectedId ? activeTree().nodes.get(state.selectedId) : null);
     renderAllocatedList(); refreshSearch(false); updateHeader();
-    if (importedPob) renderPobOverview();
+    if (importedPob) {renderPobOverview();renderLive();}
   }
 }
 async function loadExtraTrees() {
@@ -343,6 +347,7 @@ function saveAllocated(set) {
   }
   blockedOptions = blockedChoiceOptions(activeTree(), set);
   persist(); updatePoints(); renderAllocatedList();
+  if(!isExtraMode())queueLive();
 }
 function oracleUnlocked() { return (state.ascAllocations.Oracle || []).includes(5571); }
 function nodeAllowed(n) {
@@ -486,6 +491,7 @@ function scene() {
   $('connection-count').textContent = t('edgeCount',{count:renderer.edges.length.toLocaleString(state.language)});
   if (state.selectedId) refreshAllocationPreview(model.nodes.get(state.selectedId));
   renderAllocatedList(); refreshSearch(false); persist();
+  queueLive();
 }
 function allocationGroups() {
   if (!tree) return [];
@@ -831,6 +837,58 @@ function populatePobProfileSetSelect(id, sets, preferred, original) {
   control.disabled = sets.length <= 1;
   return selected;
 }
+
+const primaryMetrics=['FullDPS','CombinedDPS','TotalDPS','CritChance','TotalEHP','Life','EnergyShield','Mana'];
+const metricOrder=['FullDPS','CombinedDPS','TotalDPS','AverageHit','CritChance','CritMultiplier','TotalEHP','Life','EnergyShield','Mana','Str','Dex','Int','Spirit','Armour','Evasion','BlockChance','FireResist','ColdResist','LightningResist','ChaosResist'];
+const ltext=(ko,en)=>state.language==='ko'?ko:en;
+function liveMatches(){return !!(importedPob&&liveTarget&&state.className===liveTarget.className&&(liveTarget.ascendancy?state.ascendancy===liveTarget.ascendancy:!(state.ascAllocations[state.ascendancy]||[]).length));}
+function livePlan(){return makePlan(tree,liveContext,state.allocations[liveTarget.className]||[],state.ascAllocations[liveTarget.ascendancy]||[],state.attributeChoices[liveTarget.className]||{});}
+function queueLive(){if(liveEnabled&&liveMatches()&&liveContext&&!isExtraMode())live.update(livePlan());renderLive();}
+function startLive(){
+  if(!liveEnabled||!liveMatches()||!liveContext)return;
+  void live.start(importedPob.source,importedPob.selectedIndex,liveContext.roots,livePlan());
+}
+function renderLive(){
+  const panel=$('pob-live-panel');if(!panel)return;
+  panel.hidden=!importedPob||isExtraMode();
+  if(panel.hidden)return;
+  const active=liveMatches()&&liveEnabled;
+  const valid=active&&liveResult.status==='ready';
+  const status=$('pob-live-status');
+  status.textContent=!liveMatches()?ltext('불러온 직업·전직만 비교 가능','Imported class / ascendancy only'):
+    !liveEnabled?ltext('계산 중지','Paused'):
+    liveResult.status==='error'?ltext('계산 실패: ','Calculation failed: ')+liveResult.error:
+    valid?ltext('자동 계산 완료 · 원본 대비','Live · vs. original'):
+    liveResult.status==='calculating'?ltext('변경 후 계산 중…','Recalculating…'):
+    ltext('PoB2 엔진 준비 중…','Preparing PoB2 engine…');
+  const button=$('pob-live-toggle');
+  button.textContent=!liveEnabled?ltext('시작','Start'):liveResult.status==='error'?ltext('재시도','Retry'):ltext('중지','Pause');
+  button.disabled=!liveMatches();
+  const all=comparisonRows(active?liveResult.before:undefined,valid?liveResult.after:undefined);
+  all.sort((a,b)=>(metricOrder.indexOf(a.key)<0?999:metricOrder.indexOf(a.key))-(metricOrder.indexOf(b.key)<0?999:metricOrder.indexOf(b.key)));
+  const showAll=$('pob-live-expand').checked;
+  let rows=all.filter(r=>r.before!==0||r.after!==0);
+  if(!showAll){
+    const dps=['FullDPS','CombinedDPS','TotalDPS'].find(k=>rows.some(r=>r.key===k&&(r.before>0||r.after>0)));
+    rows=rows.filter(r=>r.key===dps||primaryMetrics.includes(r.key)&&!['FullDPS','CombinedDPS','TotalDPS'].includes(r.key));
+  }
+  const f=v=>v===null||v===undefined?'—':formatPobValue(String(v),state.language);
+  const signed=v=>v===null?'—':(v>0?'+':'')+f(v);
+  const body=$('pob-live-rows'),fragment=document.createDocumentFragment();
+  for(const row of rows){
+    const tr=document.createElement('tr');tr.dataset.metric=row.key;
+    for(const [i,value] of [localizeCalculatedMetric(row.key,state.language,pobKoCatalog),f(row.before),f(row.after),signed(row.delta),row.percent===null?'—':signed(row.percent)+'%'].entries()){
+      const td=document.createElement(i===0?'th':'td');td.textContent=value;
+      if(i===0){td.scope='row';td.title=row.key;}
+      if(i>=3&&row.delta!==null)td.className=row.delta>0?'live-up':row.delta<0?'live-down':'';
+      tr.append(td);
+    }
+    fragment.append(tr);
+  }
+  body.replaceChildren(fragment);
+  $('pob-live-table').hidden=!rows.length;
+}
+
 function renderPobCurrentProfile() {
   if (!importedPob) return;
   renderPobProfile(importedPob.build, importedPob.selectedIndex, state.language, {
@@ -938,9 +996,12 @@ function applyImportedPobSelection(index, requireConfirmation = true) {
   importedPob.appliedScopes = recordPobAppliedScope(importedPob.appliedScopes, target);
   transientPobScopes = recordPobAppliedScope(transientPobScopes, target);
   importedPob.selectedIndex = index;
+  live.stop();liveTarget=target;liveContext=makePlanContext(tree,target);liveEnabled=true;
   searchCache = null;
   persist();
   populateClasses(); scene(); renderPobOverview();
+  if(target.spec.treeVersion==='1_0'&&!target.unknown.length&&!target.incompatible.length)startLive();
+  else {liveResult={status:'error',error:'1.0 원본과 일치하는 패시브 구성이 필요합니다.'};renderLive();}
   $('pob-import-result').textContent = t('pobImported');
   return true;
 }
@@ -1026,7 +1087,7 @@ async function resetPobOnEntry() {
 
 /** Remove the saved original but leave all editable passive plans untouched. */
 function discardImportedPobSource() {
-  importedPob = null;
+  importedPob = null;liveTarget=null;liveContext=null;live.stop();renderLive();
   pobWeaponView = 'all';
   pobProfileBuild = null;
   pobProfileItemSet = '';
@@ -1117,7 +1178,7 @@ function wireUI() {
       renderer.update({localizeName:localName});
       showDetail(state.selectedId ? activeTree().nodes.get(state.selectedId) : null);
       renderAllocatedList(); refreshSearch(); updateDataSummary();
-      renderOracleDifference(); renderPobOverview();
+      renderOracleDifference(); renderPobOverview(); renderLive();
     }
     persist();
   });
@@ -1168,7 +1229,7 @@ function wireUI() {
     state.attributeChoices[state.className] ||= {};
     if (choice) state.attributeChoices[state.className][id] = choice;
     else delete state.attributeChoices[state.className][id];
-    searchCache = null; persist(); showDetail(node); renderAllocatedList();
+    searchCache = null; persist(); showDetail(node); renderAllocatedList(); queueLive();
   });
   $('zoom-in').addEventListener('click', () => renderer.zoomBy(1.5));
   $('zoom-out').addEventListener('click', () => renderer.zoomBy(1 / 1.5));
@@ -1176,6 +1237,8 @@ function wireUI() {
   $('focus-start').addEventListener('click', focusStart);
   $('share-plan').addEventListener('click', sharePlan);
   $('pob-import').addEventListener('click', () => { void importPobFromInput(); });
+  $('pob-live-toggle').addEventListener('click',()=>{if(liveResult.status==='error'){startLive();return;}liveEnabled=!liveEnabled;if(liveEnabled)startLive();else live.stop();renderLive();});
+  $('pob-live-expand').addEventListener('change',renderLive);
   $('pob-view-toggle').addEventListener('click', () => setPobBuildView(!pobBuildView));
   $('pob-back-tree').addEventListener('click', () => setPobBuildView(false));
   $('pob-profile-gear-select').addEventListener('change', e => {
@@ -1284,5 +1347,6 @@ async function loadTree() {
 }
 $('retry-button').addEventListener('click', loadTree);
 // Back/forward cache can restore a whole document without running startup again.
+window.addEventListener('pagehide',()=>live.stop());
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 loadSaved(); applyLanguageText(); wireUI(); loadTree();

@@ -82,3 +82,8 @@ test('escaped newline PoB jewels keep every line when translated',()=>{
   assert.match(translated,/생명력 \+12/);
   assert.equal(localizePobItemText(literal,'en',d),literal);
 });
+
+
+test('all fixed bridge calculation metric labels are Korean',()=>{
+  for(const key of ["CombinedDPS","AverageDamage","TotalMin","TotalMax","ManaCost","minionDps","activeMinionLimit","LifeLeechRate","LifeLeechGainRate","EnergyShieldRegen","EnergyShieldLeechRate","ManaLeechRate","Ward","SpellBlockChance","LifeRegenRecovery","NetLifeRegen","EnergyShieldRegenRecovery","NetEnergyShieldRegen","ManaRegenRecovery","NetManaRegen","PhysicalResist","EvadeChance","MeleeEvadeChance","EffectiveBlockChance","EffectiveSpellBlockChance","AttackDodgeChance","SpellDodgeChance","FireResistTotal","ColdResistTotal","LightningResistTotal","ChaosResistTotal","FireResistOverCap","ColdResistOverCap","LightningResistOverCap","ChaosResistOverCap","TotalEHP","TotalNumberOfHits","SecondMinimalMaximumHitTaken","PhysicalMaximumHitTaken","FireMaximumHitTaken","ColdMaximumHitTaken","LightningMaximumHitTaken","ChaosMaximumHitTaken","MovementSpeedMod","EffectiveMovementSpeedMod","EnergyShieldRecharge","Str","Dex","Int","LifeRecoverable","ManaRecoverable","ManaUnreservedPercent","LifeUnreservedPercent","SpiritUnreservedPercent","CritEffect"])assert.match(localizePobMetric(key,'ko',{}),/[가-힣]/,key);
+});
