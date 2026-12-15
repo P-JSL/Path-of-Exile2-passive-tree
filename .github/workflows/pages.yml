@@ -58,8 +58,8 @@ jobs:
         run: node scripts/build-translation-coverage.mjs --require-complete
       - name: Bundle Korean and English skill keyword notes
         run: node scripts/build-keyword-notes.mjs
-      - name: Bundle pinned official GGG passive tree artwork
-        run: node scripts/bundle-tree-art.mjs
+      - name: Bundle class backgrounds only (no passive node images)
+        run: node scripts/bundle-tree-art.mjs --background-only
       - name: Install pinned Emscripten SDK
         run: |
           git clone --depth 1 --branch 3.1.74 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"

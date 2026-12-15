@@ -1,9 +1,9 @@
 import { getBounds } from './tree-model.js';
 import { clampTreeViewport } from './viewport-limits.js';
 import { ViewportIndex } from './spatial-index.js';
-import { useNormalNodeBatching, normalNodePaint, normalNodeRadius, oracleOverlayStyle } from './render-quality.js';
+import { useNormalNodeBatching, vectorNodePaint, vectorNodeRadius, oracleOverlayStyle, canvasPixelRatio } from './render-quality.js';
 import { percentile95, pushFrameSample } from './perf-diagnostics.js';
-import { iconSpriteKey, nodeFrameKey, drawAtlasFrame, loadVisualAtlases, loadClassArt } from './visual-assets.js';
+import { drawAtlasFrame, loadClassArt } from './visual-assets.js';
 
 export class TreeRenderer {
   constructor(canvas, callbacks) {
@@ -35,15 +35,12 @@ export class TreeRenderer {
       this.perfHud.textContent = 'Measuring visible canvas redraws…';
       canvas.parentElement.append(this.perfHud);
     }
-    this.art = null;
     this.classArt = null;
     this.className = null;
     this.classStart = null;
     this.mode = 'passive';
     this.backgroundCache = new Map();
-    // Rendering works immediately with the existing vector fallback.
-    void loadVisualAtlases().then(art => { this.art = art; this.schedule(); })
-      .catch(error => console.warn('Official tree art unavailable:', error));
+    // Passive nodes are always vector shapes. Never fetch or decode node icon/frame atlases.
     this.attachEvents();
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(canvas.parentElement);
@@ -63,14 +60,26 @@ export class TreeRenderer {
       return a && b && Math.hypot(a.x - b.x, a.y - b.y) <= 3000;
     });
     this.orbitRadii = options.orbitRadii ?? [];
+    this.edgeGeometry = new Map(this.edges.map(edge => {
+      const a=this.nodeMap.get(edge.a), b=this.nodeMap.get(edge.b);
+      const radius=this.orbitRadii[a.orbit] || 0;
+      const curved=!!(edge.orbit && a.group === b.group && a.orbit === b.orbit &&
+        Number.isFinite(a.groupX) && Number.isFinite(a.groupY) && radius > 0);
+      let start=0, sweep=0;
+      if (curved) {
+        start=Math.atan2(a.y-a.groupY,a.x-a.groupX);
+        sweep=Math.atan2(b.y-a.groupY,b.x-a.groupX)-start;
+        if(sweep>Math.PI) sweep-=Math.PI*2;
+        if(sweep< -Math.PI) sweep+=Math.PI*2;
+      }
+      return [edge,{a,b,curved,radius,start,sweep}];
+    }));
     this.viewportIndex = new ViewportIndex(this.nodes, this.edges, this.nodeMap, this.orbitRadii);
     this.mode = options.mode || 'passive';
     this.classStart = options.classStart ?? null;
     this.loadBackground(options.className);
     this.allocated = options.allocated ?? new Set();
     this.rootIds = new Set(Array.isArray(options.rootId) ? options.rootId : [options.rootId]);
-    this.rootNeighborIds = new Set([...this.rootIds].flatMap(id =>
-      (this.nodeMap.get(id)?.connections || []).map(link => Number(link.id))));
     this.weaponSet1 = options.weaponSet1 ?? new Set();
     this.weaponSet2 = options.weaponSet2 ?? new Set();
     this.socketedJewelIds = options.socketedJewelIds ?? new Set();
@@ -136,7 +145,7 @@ export class TreeRenderer {
     const prevWidth = this.width;
     this.width = rect.width; this.height = rect.height;
     this.constrainView();
-    const dpr = Math.min(window.devicePixelRatio || 1, this.isTouch ? 1.5 : 2);
+    const dpr = canvasPixelRatio(window.devicePixelRatio || 1, this.isTouch, rect.width, rect.height);
     this.canvas.width = Math.round(rect.width * dpr);
     this.canvas.height = Math.round(rect.height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -209,7 +218,7 @@ export class TreeRenderer {
   }
   draw() {
     const { ctx, width: w, height: h } = this;
-    if (!w || !h) return;
+    if (!w || !h || !this.viewportIndex) return;
     ctx.fillStyle = '#0c1420'; ctx.fillRect(0, 0, w, h);
     const left = this.centerX - w / (2 * this.zoom), right = this.centerX + w / (2 * this.zoom);
     const top = this.centerY - h / (2 * this.zoom), bottom = this.centerY + h / (2 * this.zoom);
@@ -224,21 +233,19 @@ export class TreeRenderer {
     this.drawClassBackground();
     // Each connection uses actual source and target skill IDs; nonzero orbit edges curve.
     const d = this.zoom;
+    const margin = 36 / d;
+    const offsetX = w / 2 - this.centerX * d, offsetY = h / 2 - this.centerY * d;
     ctx.lineWidth = Math.max(.65, Math.min(2.8, .9 + d * 2));
     // Combine same-color connectors into a few strokes per frame instead of
     // issuing thousands of expensive Canvas stroke() calls on every pan.
     const edgePaths = typeof Path2D === 'undefined' ? null : new Map();
-    for (const edge of this.viewportIndex.visibleEdges(left, top, right, bottom, 500)) {
-      const a = this.nodeMap.get(edge.a), b = this.nodeMap.get(edge.b);
-      // Orbit arcs can cross the viewport when both endpoints are off-screen.
-      // The viewport index already checks their entire official orbit bounds.
-      const curved = edge.orbit && a.group === b.group && a.orbit === b.orbit &&
-        Number.isFinite(a.groupX) && Number.isFinite(a.groupY);
-      if (!curved && ((a.x < left - 500 && b.x < left - 500) ||
-        (a.x > right + 500 && b.x > right + 500) ||
-        (a.y < top - 500 && b.y < top - 500) ||
-        (a.y > bottom + 500 && b.y > bottom + 500))) continue;
-      const p = this.toScreen(a.x, a.y), q = this.toScreen(b.x, b.y);
+    for (const edge of this.viewportIndex.visibleEdges(left, top, right, bottom, margin)) {
+      const {a,b,curved,radius,start,sweep}=this.edgeGeometry.get(edge);
+      if (!curved && ((a.x < left - margin && b.x < left - margin) ||
+        (a.x > right + margin && b.x > right + margin) ||
+        (a.y < top - margin && b.y < top - margin) ||
+        (a.y > bottom + margin && b.y > bottom + margin))) continue;
+      const px=a.x*d+offsetX, py=a.y*d+offsetY, qx=b.x*d+offsetX, qy=b.y*d+offsetY;
       const activated = (this.allocated.has(a.id) || this.rootIds.has(a.id)) && (this.allocated.has(b.id) || this.rootIds.has(b.id));
       const selected = a.id === this.selectedId || b.id === this.selectedId;
       // Unallocated edges stay understated at full-tree zoom; active/selected paths stand out.
@@ -249,39 +256,23 @@ export class TreeRenderer {
         path = edgePaths.get(style);
         if (!path) { path = new Path2D(); edgePaths.set(style, path); }
       } else { path = ctx; ctx.strokeStyle = style; ctx.beginPath(); }
-      const sameOrbit = edge.orbit && a.group === b.group && a.orbit === b.orbit &&
-        Number.isFinite(a.groupX) && Number.isFinite(a.groupY);
-      const radius = (this.orbitRadii[a.orbit] || 0) * this.zoom;
-      if (sameOrbit && radius > 0) {
-        // Use the exported group centre. A chord-derived centre can select the
-        // wrong side of a circle and draw a connector through unrelated nodes.
-        const center = this.toScreen(a.groupX, a.groupY);
-        const start = Math.atan2(p.y - center.y, p.x - center.x);
-        const end = Math.atan2(q.y - center.y, q.x - center.x);
-        let sweep = end - start;
-        if (sweep > Math.PI) sweep -= Math.PI * 2;
-        if (sweep < -Math.PI) sweep += Math.PI * 2;
-        // Explicit moveTo isolates this arc from other paths in its color batch.
-        path.moveTo(p.x, p.y);
-        path.arc(center.x, center.y, radius, start, start + sweep, sweep < 0);
-      } else {
-        path.moveTo(p.x, p.y); path.lineTo(q.x, q.y);
-      }
+      path.moveTo(px,py);
+      if (curved) path.arc(a.groupX*d+offsetX,a.groupY*d+offsetY,radius*d,start,start+sweep,sweep<0);
+      else path.lineTo(qx,qy);
       if (!edgePaths) ctx.stroke();
     }
     if (edgePaths) for (const [style, path] of edgePaths) {
       ctx.strokeStyle = style;
       ctx.stroke(path);
     }
-    const normal = [], special = [];
-    for (const n of this.viewportIndex.visibleNodes(left, top, right, bottom, 500)) {
-      if (n.x < left - 500 || n.x > right + 500 || n.y < top - 500 || n.y > bottom + 500) continue;
-      (n.category === 'normal' ? normal : special).push(n);
+    const visible = [];
+    for (const n of this.viewportIndex.visibleNodes(left, top, right, bottom, margin)) {
+      if (n.x < left - margin || n.x > right + margin || n.y < top - margin || n.y > bottom + margin) continue;
+      visible.push(n);
     }
-    if (useNormalNodeBatching(this.zoom, this.isInteracting, typeof Path2D !== 'undefined'))
-      this.drawNormalsBatched(normal);
-    else for (const n of normal) this.drawNode(n);
-    for (const n of special) this.drawNode(n);
+    if (useNormalNodeBatching(d, this.isInteracting, typeof Path2D !== 'undefined'))
+      this.drawVectorNodesBatched(visible,offsetX,offsetY);
+    else for (const n of visible) this.drawNode(n);
     this.drawOracleDifferenceOverlay(left,top,right,bottom);
   }
   /**
@@ -343,48 +334,47 @@ export class TreeRenderer {
     }
     ctx.restore();
   }
-  /** Preserve all low-zoom normal nodes but draw shared colors in a few paths. */
-  drawNormalsBatched(nodes) {
-    const groups = new Map(), individual = [];
-    const radius = normalNodeRadius(this.zoom);
+  /** Batch ordinary and special vector nodes by paint. Draw interactive rings last. */
+  drawVectorNodesBatched(nodes,offsetX,offsetY) {
+    const groups = new Map(), individual = [], labels = [];
+    const zoom=this.zoom, ctx=this.ctx;
+    const radii={normal:vectorNodeRadius('normal',zoom),special:vectorNodeRadius('notable',zoom)};
     for (const node of nodes) {
-      const allocated = this.allocated.has(node.id);
-      if (node.id === this.selectedId || this.searchMatches.has(node.id) ||
-          this.previewPath.has(node.id) ||
-          (allocated && this.zoom >= .065)) {
-        individual.push(node);
-        continue;
+      const allocated=this.allocated.has(node.id);
+      // Preserve exact selection, search, route, weapon and socket marker behavior.
+      if (node.id===this.selectedId || this.searchMatches.has(node.id) || this.previewPath.has(node.id) ||
+          (allocated && zoom>=.09 && (this.weaponSet1.has(node.id)||this.weaponSet2.has(node.id))) ||
+          (zoom>=.065 && this.socketedJewelIds.has(node.id))) {
+        individual.push(node); continue;
       }
-      const dimmed = this.searchActive && !allocated;
-      const paint = normalNodePaint(node, allocated, dimmed, this.lockedOracle);
-      const key = paint.fill + ':' + paint.stroke + ':' + paint.alpha;
-      let group = groups.get(key);
-      if (!group) {
-        group = {path:new Path2D(), paint};
-        groups.set(key, group);
-      }
-      const p = this.toScreen(node.x, node.y);
-      group.path.moveTo(p.x + radius, p.y);
-      group.path.arc(p.x, p.y, radius, 0, Math.PI * 2);
+      const paint=vectorNodePaint(node,allocated,this.searchActive&&!allocated,this.lockedOracle);
+      const radius=node.category==='normal'?radii.normal:radii.special;
+      const key=[paint.fill,paint.stroke,paint.alpha,paint.lineWidth,radius,node.category==='socket',paint.inner].join(':');
+      let group=groups.get(key);
+      if(!group){group={path:new Path2D(),inner:node.category!=='normal'&&radius>=4.5?new Path2D():null,paint};groups.set(key,group);}
+      const x=node.x*zoom+offsetX,y=node.y*zoom+offsetY;
+      if(node.category==='socket')group.path.rect(x-radius,y-radius,radius*2,radius*2);
+      else{group.path.moveTo(x+radius,y);group.path.arc(x,y,radius,0,Math.PI*2);}
+      if(group.inner){group.inner.moveTo(x+radius*.44,y);group.inner.arc(x,y,radius*.44,0,Math.PI*2);}
+      if(zoom>=.2 && !this.isInteracting && (node.category==='keystone'||node.category==='start'))labels.push({node,x,y,radius,alpha:paint.alpha});
     }
-    const ctx = this.ctx;
     ctx.save();
-    ctx.lineWidth = .9;
-    for (const group of groups.values()) {
-      ctx.globalAlpha = group.paint.alpha;
-      ctx.fillStyle = group.paint.fill;
-      ctx.strokeStyle = group.paint.stroke;
-      ctx.fill(group.path);
-      ctx.stroke(group.path);
+    for(const {path,inner,paint} of groups.values()){
+      ctx.globalAlpha=paint.alpha;ctx.lineWidth=paint.lineWidth;ctx.fillStyle=paint.fill;ctx.strokeStyle=paint.stroke;
+      ctx.fill(path);ctx.stroke(path);
+      if(inner){ctx.fillStyle=paint.inner;ctx.fill(inner);}
+    }
+    if(labels.length){
+      ctx.font='11px sans-serif';ctx.textAlign='center';ctx.fillStyle='#e9dbbb';
+      for(const {node,x,y,radius,alpha} of labels){ctx.globalAlpha=alpha;ctx.fillText(this.localizeName(node),x,y-radius-10);}
     }
     ctx.restore();
-    for (const node of individual) this.drawNode(node);
+    for(const node of individual)this.drawNode(node);
   }
   drawNode(n) {
     const ctx = this.ctx, p = this.toScreen(n.x, n.y);
     const noteworthy = n.category !== 'normal';
-    let radius = noteworthy ?
-      Math.max(2.3, Math.min(15, this.zoom * 36)) : normalNodeRadius(this.zoom);
+    const radius = vectorNodeRadius(n.category,this.zoom);
     const allocated = this.allocated.has(n.id), highlighted = n.id === this.selectedId;
     const activeSearch = this.searchMatches.has(n.id), previewed = this.previewPath.has(n.id);
     const locked = this.lockedOracle && n.hiddenOracle;
@@ -396,18 +386,6 @@ export class TreeRenderer {
     }
     const dimmed = this.searchActive && !activeSearch && !highlighted && !allocated && !previewed;
     ctx.globalAlpha = locked ? .55 : dimmed ? .30 : 1;
-    const rendered = this.drawOfficialNode(n, p, allocated);
-    if (rendered) {
-      if (this.zoom >= .2 && (n.category === 'keystone' || n.category === 'start')) {
-        ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#e9dbbb';
-        ctx.fillText(this.localizeName(n), p.x, p.y - radius - 15);
-      }
-      ctx.globalAlpha = 1;
-      this.drawWeaponSetRing(n, p, radius, allocated);
-      this.drawSocketedJewelRing(n, p, radius);
-      if (activeSearch || highlighted || previewed) this.drawSearchOutline(p, radius, highlighted, previewed);
-      return;
-    }
     ctx.fillStyle = allocated ? '#54d9b6' : '#111c2a';
     ctx.strokeStyle = color;
     ctx.lineWidth = Math.max(.8, noteworthy ? 1.8 : .9);
@@ -416,7 +394,7 @@ export class TreeRenderer {
     else ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
     ctx.fill(); ctx.stroke();
     if (noteworthy && radius >= 4.5) { ctx.beginPath(); ctx.arc(p.x, p.y, radius * .44, 0, Math.PI * 2); ctx.fillStyle = allocated ? '#10241c' : color + 'b0'; ctx.fill(); }
-    if (this.zoom >= .2 && (n.category === 'keystone' || n.category === 'start')) {
+    if (this.zoom >= .2 && !this.isInteracting && (n.category === 'keystone' || n.category === 'start')) {
       ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#e9dbbb'; ctx.fillText(this.localizeName(n), p.x, p.y - radius - 10);
     }
     ctx.globalAlpha = 1;
@@ -431,8 +409,7 @@ export class TreeRenderer {
     ctx.arc(position.x, position.y, radius + (selected ? 9 : 7), 0, Math.PI * 2);
     ctx.lineWidth = selected ? 3 : 2.2;
     ctx.strokeStyle = selected ? '#ffe3a0' : previewed ? '#62e4c5' : '#ffd567';
-    ctx.shadowColor = selected ? '#efb858' : previewed ? '#29caa9' : '#f4c04e';
-    ctx.shadowBlur = selected ? 9 : this.searchMatches.size > 80 ? 0 : 5;
+    // Solid rings are readable without expensive per-node shadow rasterization.
     ctx.stroke();
     ctx.restore();
   }
@@ -465,24 +442,6 @@ export class TreeRenderer {
       ctx.beginPath(); ctx.arc(position.x, position.y, ringRadius, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.restore();
-  }
-  drawOfficialNode(n, position, allocated) {
-    if (!this.art || !n.icon || n.isOnlyImage || this.zoom < .065) return false;
-    // Keep touch dragging fluid; the full sprites return immediately on release.
-    if (this.isInteracting && this.zoom < .28 &&
-        !this.allocated.has(n.id) && n.id !== this.selectedId) return false;
-    const size = this.zoom * (n.category === 'keystone' ? 240 :
-      n.category === 'notable' ? 174 : n.category === 'socket' ? 138 : 118);
-    if (size < 6) return false;
-    const frame = nodeFrameKey(n, allocated, !allocated && this.rootNeighborIds.has(n.id));
-    const source = iconSpriteKey(n);
-    const iconExists = !!this.art.skills.frames?.[source];
-    if (!iconExists) return false;
-    const ctx = this.ctx;
-    const w = Math.max(7, Math.min(94, size));
-    drawAtlasFrame(ctx, this.art.skills, source, position.x, position.y, w);
-    if (frame) drawAtlasFrame(ctx, this.art.frame, frame, position.x, position.y, w * 1.42);
-    return true;
   }
   eventPosition(event) { const b = this.canvas.getBoundingClientRect(); return { x: event.clientX - b.left, y: event.clientY - b.top }; }
   attachEvents() {

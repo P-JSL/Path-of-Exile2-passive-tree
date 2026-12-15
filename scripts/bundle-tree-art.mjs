@@ -30,15 +30,20 @@ export function countMatchingIcons(nodes, frames) {
   return { total:nodes.length, matched, skippedImages };
 }
 
-export async function downloadAtlases(directory = 'data/visual') {
+export async function downloadAtlases(directory = 'data/visual', backgroundOnly = false) {
   await mkdir(directory, {recursive:true});
-  for (const name of FILES) {
+  const files = backgroundOnly ? CLASSES.flatMap(name=>['background-'+name+'.json','background-'+name+'.webp']) : FILES;
+  for (const name of files) {
     const response = await fetch(ROOT + name, {signal:AbortSignal.timeout(30000)});
     if (!response.ok) throw new Error(name + ': HTTP ' + response.status);
     const bytes = Buffer.from(await response.arrayBuffer());
     if (bytes.length < 50) throw new Error(name + ': invalid asset size');
     await writeFile(directory + '/' + name, bytes);
     console.log('Downloaded ' + name + ' (' + bytes.length + ' bytes)');
+  }
+  if (backgroundOnly) {
+    await writeFile(directory + '/origin.json',JSON.stringify({repository:'https://github.com/grindinggear/poe2-skilltree-export',commit:EXPORT_SHA,files}));
+    return null;
   }
   const iconAtlas = JSON.parse(await readFile(directory + '/skills.json', 'utf8'));
   if (!iconAtlas.frames || !iconAtlas.meta) throw new Error('Missing sprite frame metadata');
@@ -50,7 +55,9 @@ export async function downloadAtlases(directory = 'data/visual') {
 }
 
 async function main() {
-  const frames = await downloadAtlases();
+  const backgroundOnly=process.argv.includes('--background-only');
+  const frames = await downloadAtlases('data/visual',backgroundOnly);
+  if(backgroundOnly){console.log('Vector nodes enabled: node icon/frame atlases excluded');return;}
   const game = JSON.parse(await readFile('data/tree.json', 'utf8'));
   const coverage = countMatchingIcons(Object.values(game.nodes), frames);
   if (coverage.matched < 4000) throw new Error('Official sprite match coverage fell below 4,000 nodes: ' + JSON.stringify(coverage));

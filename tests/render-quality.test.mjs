@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {useNormalNodeBatching,normalNodePaint,normalNodeRadius,oracleOverlayStyle} from '../assets/render-quality.js';
+import {useNormalNodeBatching,normalNodePaint,normalNodeRadius,oracleOverlayStyle,vectorNodeRadius,vectorNodePaint,canvasPixelRatio} from '../assets/render-quality.js';
 
-test('full overview and moving tree can batch normal nodes',()=>{
+test('all positive zoom levels batch vector nodes when Path2D is supported',()=>{
   assert.equal(useNormalNodeBatching(0.04,false,true),true);
   assert.equal(useNormalNodeBatching(0.2,true,true),true);
-  assert.equal(useNormalNodeBatching(0.2,false,true),false);
-  assert.equal(useNormalNodeBatching(0.9,true,true),false);
+  assert.equal(useNormalNodeBatching(0.2,false,true),true);
+  assert.equal(useNormalNodeBatching(0.9,true,true),true);
   assert.equal(useNormalNodeBatching(0.02,true,false),false);
 });
 test('drawing style preserves selected allocation and oracle visual semantics',()=>{
@@ -31,4 +31,16 @@ test('Oracle overlay markers match ordinary passives at every zoom',()=>{
   assert.equal(oracleOverlayStyle(.19).radius,3.99);
   assert.equal(oracleOverlayStyle(.012).doubleRing,false);
   assert.equal(oracleOverlayStyle(.7).doubleRing,true);
+});
+
+
+test('vector nodes retain category color, size, allocation and opacity',()=>{
+  assert.equal(vectorNodePaint({category:'socket'},false,false,false).stroke,'#809df2');
+  assert.equal(vectorNodePaint({category:'keystone'},false,false,false).stroke,'#edbb75');
+  assert.equal(vectorNodePaint({category:'notable',hiddenOracle:true},true,false,true).alpha,.55);
+  assert.equal(vectorNodePaint({category:'start'},true,false,false).stroke,'#6be0be');
+  assert.equal(vectorNodeRadius('normal',.2),4.2);
+  assert.equal(vectorNodeRadius('notable',.2),7.2);
+  assert.ok(canvasPixelRatio(3,false,1920,1080)<1.3);
+  assert.equal(canvasPixelRatio(3,true,390,844),1.5);
 });

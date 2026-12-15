@@ -2,8 +2,7 @@
  * Retains every node and connection; reduces draw calls without hiding passives.
  */
 export function useNormalNodeBatching(zoom, interacting, supportsPath2D) {
-  return !!supportsPath2D && Number.isFinite(zoom) &&
-    (zoom < 0.065 || (interacting && zoom < 0.28));
+  return !!supportsPath2D && Number.isFinite(zoom) && zoom > 0;
 }
 
 /** Normal nodes share just a few combinations of colors and opacity. */
@@ -34,4 +33,21 @@ export function oracleOverlayStyle(zoom) {
     connectorWidth: Math.max(.65, Math.min(2.8, .9 + zoom * 2)),
     doubleRing: zoom >= .28 && radius >= 5
   };
+}
+
+/** Screen-space vector styles; no sprite loading or decoded image dependency. */
+export function vectorNodeRadius(category,zoom){
+  return category==='normal'?normalNodeRadius(zoom):Math.max(2.3,Math.min(15,zoom*36));
+}
+export function vectorNodePaint(node,allocated,dimmed,oracleLocked){
+  const normal=normalNodePaint(node,allocated,dimmed,oracleLocked);
+  const color=allocated?'#6be0be':node.hiddenOracle?'#a99bea':({
+    keystone:'#edbb75',notable:'#d4b16a',start:'#fff0b6',socket:'#809df2'
+  }[node.category]||'#8194a3');
+  return {...normal,stroke:color,lineWidth:node.category==='normal'?.9:1.8,inner:allocated?'#10241c':color+'b0'};
+}
+/** Cap backing-store pixels on large/high-DPI screens while retaining CSS coordinates. */
+export function canvasPixelRatio(deviceRatio,touch,width,height){
+  const limit=Math.sqrt(3000000/Math.max(1,width*height));
+  return Math.max(.5,Math.min(deviceRatio||1,touch?1.5:2,limit));
 }

@@ -37,6 +37,34 @@ try{
   for(const [name,launcher,opts] of [['Chromium',chromium,{}],['WebKit',webkit,{viewport:{width:390,height:844},isMobile:true,hasTouch:true}]]){
     const browser=await launcher.launch({headless:true});
     try{
+
+      // Exercise the actual planner with node sprite requests explicitly forbidden.
+      const treePage=await browser.newPage(opts);
+      try{
+        const nodeImages=[],treeErrors=[];
+        treePage.on('request',req=>{if(/\/data\/visual\/(skills|frame)\.(json|webp)(\?|$)/.test(req.url()))nodeImages.push(req.url());});
+        treePage.on('pageerror',error=>treeErrors.push(error.message));
+        const treeUrl=url.replace(/pob\.html$/,'index.html?perf=1');
+        await treePage.goto(treeUrl);
+        await treePage.locator('#loading-overlay').waitFor({state:'hidden',timeout:45000});
+        assert(await treePage.locator('#tree-canvas').isVisible());
+        await treePage.locator('#fit-all').click();
+        const box=await treePage.locator('#tree-canvas').boundingBox();
+        assert(box&&box.width>100&&box.height>100);
+        const x=box.x+box.width*.5,y=box.y+box.height*.45;
+        await treePage.mouse.move(x,y);
+        await treePage.mouse.wheel(0,-800);
+        await treePage.mouse.down();
+        await treePage.mouse.move(x-65,y+45,{steps:16});
+        await treePage.mouse.up();
+        await treePage.locator('#zoom-in').click();
+        await treePage.locator('#zoom-out').click();
+        await treePage.locator('#fit-all').click();
+        await treePage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        assert.deepEqual(nodeImages,[],name+': passive sprite request');
+        assert.deepEqual(treeErrors,[],name+': tree rendering error');
+        console.log('Vector passive tree '+name+': no sprite requests; pan/zoom passed; '+await treePage.locator('.perf-hud').innerText());
+      }finally{await treePage.close();}
       const page=await browser.newPage(opts);
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
